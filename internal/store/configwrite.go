@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"github.com/BurntSushi/toml"
 	"io/fs"
 	"os"
 	"regexp"
@@ -115,9 +116,25 @@ func SetUserAutoMoveForward(value bool) error {
 // absent.
 func UnsetUserAutoMoveForward() error {
 	p := LoadUserPrefs()
-	if p.AutoMoveForward == nil {
+	// An invalid value reads as unset in the prefs but is still in the file.
+	if _, present := userAutoMoveForwardRaw(); !present {
 		return nil
 	}
 	p.AutoMoveForward = nil
 	return SaveUserPrefs(p)
+}
+
+// userAutoMoveForwardRaw returns the auto_move_forward value in the user
+// config whatever its type, and whether the key is there.
+func userAutoMoveForwardRaw() (any, bool) {
+	path, err := userConfigPath()
+	if err != nil {
+		return nil, false
+	}
+	var raw map[string]any
+	if _, err := toml.DecodeFile(path, &raw); err != nil {
+		return nil, false
+	}
+	v, ok := raw["auto_move_forward"]
+	return v, ok
 }

@@ -46,8 +46,21 @@ func userConfigPath() (string, error) {
 // preferences are empty.
 func LoadUserPrefs() UserPrefs {
 	var p UserPrefs
-	if path, err := userConfigPath(); err == nil {
-		_, _ = toml.DecodeFile(path, &p)
+	path, err := userConfigPath()
+	if err != nil {
+		return p
+	}
+	// auto_move_forward is read loosely so that a non-boolean value does not
+	// make the decoder drop the other preferences; a bad value reads as unset
+	// (ResolveAutoMoveForward reports it).
+	raw := struct {
+		UserPrefs
+		AutoMoveForward any `toml:"auto_move_forward"`
+	}{}
+	_, _ = toml.DecodeFile(path, &raw)
+	p = raw.UserPrefs
+	if b, ok := raw.AutoMoveForward.(bool); ok {
+		p.AutoMoveForward = &b
 	}
 	return p
 }

@@ -198,3 +198,36 @@ func TestGlobalUnsetRemovesOnlyAutoMoveForward(t *testing.T) {
 	}
 	assertUntouched(t, path, body, old)
 }
+
+func TestGlobalSetAndUnsetRepairInvalidAutoMoveForward(t *testing.T) {
+	dir := automoveEnv(t)
+	body := "theme = \"nord\"\nboard_counter = \"points\"\nauto_move_forward = \"no\"\n"
+	path := writeGlobal(t, dir, body)
+
+	if p := LoadUserPrefs(); p.Theme != "nord" || p.BoardCounter != "points" || p.AutoMoveForward != nil {
+		t.Fatalf("LoadUserPrefs on invalid key: %+v", p)
+	}
+	if _, _, err := ResolveAutoMoveForward(DefaultConfig()); err == nil {
+		t.Fatal("ResolveAutoMoveForward must still report the invalid value")
+	}
+
+	if err := SetUserAutoMoveForward(true); err != nil {
+		t.Fatal(err)
+	}
+	p := LoadUserPrefs()
+	if p.Theme != "nord" || p.BoardCounter != "points" || p.AutoMoveForward == nil || !*p.AutoMoveForward {
+		t.Fatalf("after set: %+v", p)
+	}
+
+	writeFile(t, path, body)
+	if err := UnsetUserAutoMoveForward(); err != nil {
+		t.Fatal(err)
+	}
+	p = LoadUserPrefs()
+	if p.Theme != "nord" || p.BoardCounter != "points" || p.AutoMoveForward != nil {
+		t.Fatalf("after unset: %+v", p)
+	}
+	if _, ok, err := loadUserAutoMoveForward(); err != nil || ok {
+		t.Fatalf("key still present: ok=%v err=%v", ok, err)
+	}
+}
