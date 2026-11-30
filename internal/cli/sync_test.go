@@ -99,3 +99,13 @@ func TestE2ESyncRejectsIfVersion(t *testing.T) {
 		t.Fatalf("stderr = %q", errOut)
 	}
 }
+
+func TestE2ESyncQuietPrintsTheMovedIDs(t *testing.T) {
+	e := unsyncedBoard(t)
+	if got := e.ok("-q", "sync"); got != "KB-1\n" {
+		t.Fatalf("sync -q = %q", got)
+	}
+	if got := e.ok("-q", "sync"); got != "" {
+		t.Fatalf("sync -q with nothing to move = %q", got)
+	}
+}

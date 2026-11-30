@@ -51,6 +51,9 @@ func (c *cli) printSync(moves []core.DerivedMove, dryRun bool) error {
 		}
 		return printJSON(c.app.Stdout, map[string]any{"dry_run": dryRun, "moves": out})
 	case c.g.quiet:
+		for _, m := range moves {
+			fmt.Fprintln(c.app.Stdout, m.ID)
+		}
 		return nil
 	case len(moves) == 0:
 		_, err := fmt.Fprintln(c.app.Stdout, "nothing to sync")
