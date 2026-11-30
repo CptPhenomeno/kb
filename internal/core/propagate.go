@@ -120,3 +120,45 @@ func (s *Snapshot) clone() *Snapshot {
 	}
 	return NewSnapshot(items, slices.Clone(s.Relations))
 }
+
+// SyncMoves realigns every item with children of the board with its
+// children, applying both advance and regress whatever the board's
+// auto_move_forward says, and returns the derived moves to apply in order.
+// The snapshot is not modified.
+func SyncMoves(s *Snapshot) []DerivedMove {
+	return syncItems(s, s.Items())
+}
+
+// syncItems evaluates the items of candidates that have children, deepest
+// first and by id within a level, so a parent is judged after its children
+// were realigned. Each item moves at most once.
+func syncItems(s *Snapshot, candidates []*Item) []DerivedMove {
+	sim := s.clone()
+	type entry struct {
+		id    string
+		depth int
+	}
+	var order []entry
+	for _, c := range candidates {
+		if len(sim.Children(c.ID)) > 0 {
+			order = append(order, entry{c.ID, len(sim.Ancestors(c.ID))})
+		}
+	}
+	slices.SortFunc(order, func(a, b entry) int {
+		if a.depth != b.depth {
+			return b.depth - a.depth
+		}
+		return CompareIDs(a.id, b.id)
+	})
+	moves := []DerivedMove{}
+	for _, e := range order {
+		item := sim.Get(e.id)
+		to, ok := nextStatus(sim, item, true)
+		if !ok {
+			continue
+		}
+		moves = append(moves, DerivedMove{ID: e.id, From: item.Status, To: to})
+		item.Status = to
+	}
+	return moves
+}

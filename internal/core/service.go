@@ -102,6 +102,34 @@ func (s *Service) write(ctx context.Context, actor string, fn func(*op) error) e
 	})
 }
 
+// Sync realigns every parent of the board with its children, deepest first,
+// applying both advance and regress whatever ManualAdvance says
+// (SPEC.md AUTO-4). All moves are written in one transaction as derived
+// moved events by actor. With dryRun the same moves are computed and
+// nothing is written. The result is never nil.
+func (s *Service) Sync(ctx context.Context, actor string, dryRun bool) ([]DerivedMove, error) {
+	if dryRun {
+		snap, err := s.Board(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return SyncMoves(snap), nil
+	}
+	var moves []DerivedMove
+	err := s.write(ctx, actor, func(o *op) error {
+		snap, err := o.tx.Snapshot()
+		if err != nil {
+			return err
+		}
+		moves = SyncMoves(snap)
+		return o.applyDerived(moves)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return moves, nil
+}
+
 // ---- reads ----
 
 // Get returns an item by ID.
@@ -924,16 +952,21 @@ func (o *op) propagate(id string) ([]DerivedMove, error) {
 		return nil, err
 	}
 	moves := PropagateWith(snap, id, !o.s.ManualAdvance)
+	return moves, o.applyDerived(moves)
+}
+
+// applyDerived writes the derived moves in order.
+func (o *op) applyDerived(moves []DerivedMove) error {
 	for _, m := range moves {
 		it, err := o.tx.GetItem(m.ID)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if err := o.moveTo(it, m.To, true); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return moves, nil
+	return nil
 }
 
 func (o *op) event(item string, kind EventKind, data map[string]any) error {
