@@ -124,11 +124,25 @@ Other commands:
     kb release <id>                    # give a task back
     kb add subtask "<title>" --parent <id>
     kb log --follow --json             # stream the events as JSON Lines
+    kb config                          # the effective auto_move_forward and its source
+    kb config set auto_move_forward false   # --global for your user config; kb config unset removes it
+    kb sync [<id>] [--dry-run]         # realign parents with their children
 
 Tags are created on first use by --tag and in plans, or with kb tag add. A name
 has at most 24 characters and no comma, and is compared ignoring case. kb tag
 takes --json and -q like every command. --label still works as a deprecated
 alias of --tag, with a warning on stderr.
+
+## Parents
+
+A parent moves with its children: it advances when they start or finish and
+goes back when one of them regresses. With auto_move_forward = false in
+.kanban/config.toml (or in the user config; the project wins, the default is
+true) parents do not advance on their own, so moving the last child to done
+leaves the story where it was. Regression stays automatic. Run kb sync to
+advance them yourself (--dry-run prints the moves without applying them); kb
+sync works whatever the option says. kb move --json lists in derived only the
+moves that were applied.
 
 ## Rules
 

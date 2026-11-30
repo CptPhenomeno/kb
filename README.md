@@ -99,6 +99,20 @@ A name has at most 24 characters and no comma, and is compared ignoring case.
 Every `kb tag` command takes `--json` and `-q`. `--label` and the `labels`
 field of a plan still work as deprecated aliases of `--tag` and `tags`.
 
+A parent moves with its children: it advances when they start or finish and
+goes back when one of them regresses. With `auto_move_forward = false` (see
+[Configuration](#configuration)) parents no longer advance on their own, while
+regression stays automatic; `kb sync` realigns them on demand:
+
+```sh
+kb sync --dry-run                        # print the moves without applying them
+kb sync                                  # realign every parent of the board
+kb sync KB-2                             # only the subtree of KB-2 and then its ancestors
+```
+
+`kb sync` applies both advance and regression whatever the option says, in
+one transaction, and prints `nothing to sync` when every parent is aligned.
+
 Points belong to tasks and bugs only: an epic, a story or a subtask refuses
 them. The points of a story or an epic are derived, the sum of its tasks and
 bugs, and show in `kb show` and `kb tree` but are not a field of the item.
@@ -149,11 +163,31 @@ type the filters by hand; quote a value with spaces, as in `tag:"a b"`.
 
 | Where | What |
 | ----- | ---- |
-| `.kanban/config.toml` | `prefix`, `claim_ttl` (default `15m`) and the project's default `theme`; versioned with the project. |
-| `$XDG_CONFIG_HOME/kb/config.toml` | Your own preferences, saved by the TUI: `theme`, `show_parents`, `board_sort`, `board_counter` (`cards` or `points`, switched with `#`), `command_bar` (`compact` or `full`, chosen from the palette; the default is compact). |
+| `.kanban/config.toml` | `prefix`, `claim_ttl` (default `15m`), the project's default `theme` and `auto_move_forward`; versioned with the project. |
+| `$XDG_CONFIG_HOME/kb/config.toml` | Your own preferences, saved by the TUI: `theme`, `show_parents`, `board_sort`, `board_counter` (`cards` or `points`, switched with `#`), `command_bar` (`compact` or `full`, chosen from the palette; the default is compact), `auto_move_forward`. |
 | `KB_ACTOR` | Who you are; defaults to `@<git user>`. Names starting with `@` are people, any other name is an agent. |
 | `KB_THEME` | Theme for this run, over the saved one. The default is `kb-neon-rain`. Dark: `kb-neon-rain`, `kb-synth-sunset`, `tokyo-night`, `catppuccin-mocha`, `gruvbox-dark`, `dracula`, `nord`, `solarized-dark`, `rose-pine`. Light: `kb-chrome-haze`, `kb-holo-dawn`, `catppuccin-latte`, `gruvbox-light`, `solarized-light`, `tokyo-night-day`, `dracula-alucard`, `rose-pine-dawn`, `nord-light`. |
 | `KB_DIR` | Use the board in this directory instead of looking for the project root. |
+
+### auto_move_forward
+
+`auto_move_forward` (default `true`) decides whether a parent advances on its
+own when its children move forward. Only the advance is switchable: a parent
+whose child goes back still regresses, and `kb import`, like every other
+command, obeys the option; `kb claim` and `kb release` are unchanged. The
+project file wins over the user file, which wins over the default. `kb config`
+shows the effective value and where it comes from (`project`, `global` or
+`default`); `set` and `unset` change one file and keep its comments:
+
+```sh
+kb config                                # auto_move_forward = true (default)
+kb config set auto_move_forward false    # in .kanban/config.toml
+kb config set auto_move_forward true --global   # in your user config
+kb config unset auto_move_forward        # back to the next level (add --global for your file)
+```
+
+Without a board only `--global` works. With the option off, advance the
+parents with `kb sync`.
 
 ## Development
 

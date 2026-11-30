@@ -309,3 +309,47 @@ func TestHelpTextsDoNotMentionLabels(t *testing.T) {
 	}
 	walk(root)
 }
+
+// The guide tells agents that with auto_move_forward off parents are
+// realigned with kb sync, and lists kb config and kb sync.
+func TestGuideMentionsAutoMoveForwardAndSync(t *testing.T) {
+	e := newEnv(t)
+	out := e.ok("guide")
+	for _, want := range []string{"auto_move_forward", "kb sync", "kb config", "--dry-run"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("guide does not mention %q", want)
+		}
+	}
+}
+
+// The README documents the key, both files, the precedence and the commands.
+func TestReadmeDocumentsAutoMoveForward(t *testing.T) {
+	raw, err := os.ReadFile("../../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"auto_move_forward", "project", "global", "kb config set", "kb config unset",
+		"--global", "kb sync", "--dry-run",
+	} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("README does not mention %q", want)
+		}
+	}
+}
+
+// docs/cli-json.md describes the kb config and kb sync outputs.
+func TestCLIJSONDocumentsConfigAndSync(t *testing.T) {
+	raw, err := os.ReadFile("../../docs/cli-json.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"kb config", "kb sync", `"auto_move_forward"`, `"source"`, `"level"`,
+		`"dry_run"`, `"moves"`, "applied",
+	} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("docs/cli-json.md does not mention %q", want)
+		}
+	}
+}

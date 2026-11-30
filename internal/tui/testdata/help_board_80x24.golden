@@ -5,7 +5,8 @@
 Board view                                                                      
                                                                                 
   ← → ↑ ↓       move between columns and cards                                  
-  shift ← →     move to the previous or next column                             
+  shift ← →     move to the previous or next column (parents advance on their   
+                own only if auto_move_forward is on)                            
   shift ↑ ↓     reorder the card in its column, starting from the order shown   
                 (switches to manual order)                                      
   s             sort the columns by date, ID or story points, ascending or      
@@ -17,8 +18,7 @@ Board view
   c             manage the acceptance criteria and tests of the selected item   
   ctrl+e        edit the description of the selected item in $EDITOR            
   a             claim or release the selected item                              
-  l             manage relations                                                
-                            ↓ 13 more lines · pgdown                            
+                            ↓ 14 more lines · pgdown                            
 14:04  agent-auth  KB-4  test "refresh rotates the token" → failing             
 tab → next tab   shift+tab ← previous tab   ↑ ↓ scroll   pgup pgdn page         
 ?/esc close                                                                     

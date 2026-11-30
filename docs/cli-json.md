@@ -78,7 +78,45 @@ goes to stderr, so the JSON on stdout stays valid.
  "derived": [{"id": "KB-2", "from": "doing", "to": "review"}]}
 ```
 
-`derived` lists the parents that moved automatically with the item.
+`derived` lists the parents that moved automatically with the item. It lists
+only the moves that were applied: with `auto_move_forward` off a parent that
+would have advanced is not in it (it is `[]`, never `null`), while a parent
+that regressed still is.
+
+## Config
+
+`kb config --json` prints the effective value of `auto_move_forward` and where
+it comes from:
+
+```json
+{"auto_move_forward": {"value": true, "source": "default"}}
+```
+
+`source` is `project` (`.kanban/config.toml`), `global` (the user config) or
+`default`; outside a board `project` is simply never the source.
+`kb config set auto_move_forward true|false [--global]` and `kb config unset
+auto_move_forward [--global]` confirm the change:
+
+```json
+{"key": "auto_move_forward", "level": "project", "value": false}
+```
+
+`level` is `project` or `global`; `value` is `null` after `unset`. An unknown
+key or value exits 1; `set` and `unset` without a board and without `--global`
+exit 1.
+
+## Sync
+
+`kb sync [id|ref] [--dry-run] --json` prints the moves of the parents:
+
+```json
+{"dry_run": false, "moves": [{"id": "KB-2", "from": "doing", "to": "review"}]}
+```
+
+`moves` is `[]`, never `null`, when every parent is aligned. With `--dry-run`
+the moves are only reported and `dry_run` is `true`. `kb sync` applies both
+advance and regression whatever `auto_move_forward` says; with `-q` it prints
+the moved ids, one per line.
 
 ## Other commands
 
