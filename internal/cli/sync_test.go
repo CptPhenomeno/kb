@@ -1,0 +1,101 @@
+package cli
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+// unsyncedBoard returns a board where the story KB-1 lags behind its task KB-2.
+func unsyncedBoard(t *testing.T) *env {
+	t.Helper()
+	e := newEnv(t)
+	setProjectAutoMoveForward(t, e, "auto_move_forward = false")
+	storyWithTask(e)
+	e.ok("move", "KB-2", "doing")
+	return e
+}
+
+func TestE2ESyncPrintsOneLinePerMove(t *testing.T) {
+	e := unsyncedBoard(t)
+	if got := e.ok("sync"); got != "KB-1 backlog → doing\n" {
+		t.Fatalf("sync = %q", got)
+	}
+	if got := e.jsonOf("show", "KB-1")["status"]; got != "doing" {
+		t.Fatalf("story status = %v", got)
+	}
+}
+
+func TestE2ESyncAcceptsARefAndScopesToIt(t *testing.T) {
+	e := unsyncedBoard(t)
+	e.ok("edit", "KB-2", "--ref", "validate")
+	if got := e.ok("sync", "validate"); got != "KB-1 backlog → doing\n" {
+		t.Fatalf("sync by ref = %q", got)
+	}
+}
+
+func TestE2ESyncPrintsNothingToSyncOnAnAlignedBoard(t *testing.T) {
+	e := newEnv(t)
+	storyWithTask(e)
+	if got := e.ok("sync"); got != "nothing to sync\n" {
+		t.Fatalf("sync = %q", got)
+	}
+}
+
+func TestE2ESyncJSONHasDryRunAndMoves(t *testing.T) {
+	e := unsyncedBoard(t)
+	v := e.jsonOf("sync")
+	if v["dry_run"] != false {
+		t.Fatalf("json = %#v", v)
+	}
+	moves, ok := v["moves"].([]any)
+	if !ok || len(moves) != 1 {
+		t.Fatalf("moves = %#v", v["moves"])
+	}
+	m := moves[0].(map[string]any)
+	if m["id"] != "KB-1" || m["from"] != "backlog" || m["to"] != "doing" {
+		t.Fatalf("move = %#v", m)
+	}
+}
+
+func TestE2ESyncJSONMovesIsAnEmptyArrayWhenNothingMoves(t *testing.T) {
+	e := newEnv(t)
+	storyWithTask(e)
+	out := e.ok("--json", "sync")
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(out), &raw); err != nil {
+		t.Fatal(err)
+	}
+	if string(raw["moves"]) != "[]" || string(raw["dry_run"]) != "false" {
+		t.Fatalf("json = %s", out)
+	}
+}
+
+func TestE2ESyncDryRunLeavesTheBoardUnchanged(t *testing.T) {
+	e := unsyncedBoard(t)
+	if got := e.ok("sync", "--dry-run"); got != "KB-1 backlog → doing\n" {
+		t.Fatalf("dry run = %q", got)
+	}
+	if got := e.jsonOf("show", "KB-1")["status"]; got != "backlog" {
+		t.Fatalf("story status = %v, dry run must not write", got)
+	}
+	if v := e.jsonOf("sync", "--dry-run"); v["dry_run"] != true {
+		t.Fatalf("json = %#v", v)
+	}
+	if got := e.ok("sync"); got != "KB-1 backlog → doing\n" {
+		t.Fatalf("real sync after dry run = %q", got)
+	}
+}
+
+func TestE2ESyncUnknownIDExitsTwo(t *testing.T) {
+	e := newEnv(t)
+	e.fail(2, "sync", "KB-99")
+}
+
+func TestE2ESyncRejectsIfVersion(t *testing.T) {
+	e := newEnv(t)
+	_, errOut := e.fail(1, "sync", "--if-version", "1")
+	if !strings.Contains(errOut, "if-version") {
+		t.Fatalf("stderr = %q", errOut)
+	}
+}
