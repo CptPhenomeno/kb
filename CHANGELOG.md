@@ -4,6 +4,34 @@ All notable changes to kb are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2026-11-30
+
+Parents can stop advancing on their own. A new `auto_move_forward` option
+lets you move a story or an epic forward by hand, while the board still
+pulls it back when a child regresses. Two commands come with it: `kb config`
+to read and change the option, and `kb sync` to realign parents on demand.
+
+### Added
+
+- The `auto_move_forward` option decides whether a parent advances by itself
+  when its children move forward. It is read from the project config first,
+  then from the user config, and defaults to `true`. Only advancing is
+  switchable: when a child regresses, its parent still moves back
+  automatically, so a parent never claims more progress than its children.
+  `kb import` obeys the option too.
+- `kb config show` prints the value in effect and where it comes from;
+  `kb config set` and `kb config unset` change it in the project config,
+  or in the user config with `--global`. The comments in the config files
+  are kept.
+- `kb sync [id]` realigns parents with their children on demand, for the
+  whole board or only for the subtree and the ancestors of one item. With
+  `--dry-run` it lists what would move without changing anything.
+
+### Changed
+
+- The guide, the README, `docs/cli-json.md` and the TUI help describe
+  `auto_move_forward`, `kb config` and `kb sync`.
+
 ## [1.3.0] - 2026-11-17
 
 Tags arrive: colored names shared by the whole board, managed from the CLI

@@ -61,12 +61,37 @@ func TestChangelog130SectionHasNoSpecCodes(t *testing.T) {
 	}
 }
 
+func TestChangelog140SectionListsAutoMoveForwardConfigAndSync(t *testing.T) {
+	sec := changelogSection(t, "v1.4.0")
+	if !strings.HasPrefix(sec, "## [1.4.0] - ") {
+		t.Fatalf("no [1.4.0] section; got %q", sec)
+	}
+	if !strings.Contains(sec, "### Added") {
+		t.Error("section lacks \"### Added\"")
+	}
+	for _, want := range []string{"auto_move_forward", "kb config", "kb sync"} {
+		if !strings.Contains(sec, want) {
+			t.Errorf("section does not mention %q", want)
+		}
+	}
+}
+
+func TestChangelog140SectionHasNoSpecCodes(t *testing.T) {
+	sec := changelogSection(t, "v1.4.0")
+	if sec == "" {
+		t.Fatal("no [1.4.0] section")
+	}
+	if m := regexp.MustCompile(`\b(AUTO|DEC|REL|QLT)-\d+`).FindString(sec); m != "" {
+		t.Errorf("section mentions the spec code %s", m)
+	}
+}
+
 func TestChangelogHasEverySectionInOrder(t *testing.T) {
 	data, err := os.ReadFile("../../CHANGELOG.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !regexp.MustCompile(`(?s)## \[1\.3\.0\] - 2026-11-17.*## \[1\.2\.1\]`).Match(data) {
-		t.Error("1.3.0 must come above 1.2.1")
+	if !regexp.MustCompile(`(?s)## \[1\.4\.0\] - 2026-11-30.*## \[1\.3\.0\] - 2026-11-17.*## \[1\.2\.1\]`).Match(data) {
+		t.Error("1.4.0 must come above 1.3.0, and 1.3.0 above 1.2.1")
 	}
 }
