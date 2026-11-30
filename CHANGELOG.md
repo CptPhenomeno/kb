@@ -19,7 +19,7 @@ to read and change the option, and `kb sync` to realign parents on demand.
   switchable: when a child regresses, its parent still moves back
   automatically, so a parent never claims more progress than its children.
   `kb import` obeys the option too.
-- `kb config show` prints the value in effect and where it comes from;
+- `kb config` prints the value in effect and where it comes from;
   `kb config set` and `kb config unset` change it in the project config,
   or in the user config with `--global`. The comments in the config files
   are kept.

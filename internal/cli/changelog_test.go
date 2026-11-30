@@ -74,6 +74,9 @@ func TestChangelog140SectionListsAutoMoveForwardConfigAndSync(t *testing.T) {
 			t.Errorf("section does not mention %q", want)
 		}
 	}
+	if strings.Contains(sec, "kb config show") {
+		t.Error("section mentions kb config show, which does not exist")
+	}
 }
 
 func TestChangelog140SectionHasNoSpecCodes(t *testing.T) {
