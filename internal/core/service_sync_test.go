@@ -10,7 +10,7 @@ import (
 
 func (h *harness) sync(actor string, dry bool) []core.DerivedMove {
 	h.t.Helper()
-	moves, err := h.svc.Sync(ctx, actor, dry)
+	moves, err := h.svc.Sync(ctx, actor, "", dry)
 	if err != nil {
 		h.t.Fatalf("Sync: %v", err)
 	}
@@ -178,7 +178,7 @@ func TestSyncRollsBackEveryMoveWhenOneWriteFails(t *testing.T) {
 	boom := errors.New("boom")
 	svc := *h.svc
 	svc.Store = &failingStore{Store: h.svc.Store, failOn: 2, err: boom}
-	if _, err := svc.Sync(ctx, "@dev", false); !errors.Is(err, boom) {
+	if _, err := svc.Sync(ctx, "@dev", "", false); !errors.Is(err, boom) {
 		t.Fatalf("err = %v, want boom", err)
 	}
 	for _, id := range ids {

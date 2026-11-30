@@ -129,6 +129,23 @@ func SyncMoves(s *Snapshot) []DerivedMove {
 	return syncItems(s, s.Items())
 }
 
+// SyncScopeMoves is SyncMoves limited to id: the items with children in the
+// subtree of id (id included), then its ancestors. Deepest-first ordering
+// evaluates the ancestors after the subtree. An empty id means the whole
+// board; an unknown id is ErrNotFound. The snapshot is not modified.
+func SyncScopeMoves(s *Snapshot, id string) ([]DerivedMove, error) {
+	if id == "" {
+		return SyncMoves(s), nil
+	}
+	root := s.Get(id)
+	if root == nil {
+		return nil, wrapf(ErrNotFound, "item %s", id)
+	}
+	candidates := append([]*Item{root}, s.Descendants(id)...)
+	candidates = append(candidates, s.Ancestors(id)...)
+	return syncItems(s, candidates), nil
+}
+
 // syncItems evaluates the items of candidates that have children, deepest
 // first and by id within a level, so a parent is judged after its children
 // were realigned. Each item moves at most once.

@@ -102,18 +102,20 @@ func (s *Service) write(ctx context.Context, actor string, fn func(*op) error) e
 	})
 }
 
-// Sync realigns every parent of the board with its children, deepest first,
-// applying both advance and regress whatever ManualAdvance says
-// (SPEC.md AUTO-4). All moves are written in one transaction as derived
-// moved events by actor. With dryRun the same moves are computed and
-// nothing is written. The result is never nil.
-func (s *Service) Sync(ctx context.Context, actor string, dryRun bool) ([]DerivedMove, error) {
+// Sync realigns parents with their children, deepest first, applying both
+// advance and regress whatever ManualAdvance says (SPEC.md AUTO-4). With an
+// empty id the whole board is realigned; with an id only the subtree of id
+// and then its ancestors are, and an unknown id is ErrNotFound. All moves
+// are written in one transaction as derived moved events by actor. With
+// dryRun the same moves are computed and nothing is written. The result is
+// never nil.
+func (s *Service) Sync(ctx context.Context, actor, id string, dryRun bool) ([]DerivedMove, error) {
 	if dryRun {
 		snap, err := s.Board(ctx)
 		if err != nil {
 			return nil, err
 		}
-		return SyncMoves(snap), nil
+		return SyncScopeMoves(snap, id)
 	}
 	var moves []DerivedMove
 	err := s.write(ctx, actor, func(o *op) error {
@@ -121,7 +123,9 @@ func (s *Service) Sync(ctx context.Context, actor string, dryRun bool) ([]Derive
 		if err != nil {
 			return err
 		}
-		moves = SyncMoves(snap)
+		if moves, err = SyncScopeMoves(snap, id); err != nil {
+			return err
+		}
 		return o.applyDerived(moves)
 	})
 	if err != nil {
