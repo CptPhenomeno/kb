@@ -54,7 +54,7 @@ type Service struct {
 	Now      func() time.Time
 	Prefix   string
 	ClaimTTL time.Duration
-	// ManualAdvance is true when auto_move is off: propagation then only
+	// ManualAdvance is true when auto_move_forward is off: propagation then only
 	// regresses parents and never advances them. Its zero value keeps the
 	// automatic advance.
 	ManualAdvance bool

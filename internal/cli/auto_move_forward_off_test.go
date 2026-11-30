@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// setProjectAutoMove writes the project config of the test board.
-func setProjectAutoMove(t *testing.T, e *env, line string) {
+// setProjectAutoMoveForward writes the project config of the test board.
+func setProjectAutoMoveForward(t *testing.T, e *env, line string) {
 	t.Helper()
 	cfg := filepath.Join(e.dir, ".kanban", "config.toml")
 	if err := os.WriteFile(cfg, []byte(line+"\n"), 0o644); err != nil {
@@ -15,8 +15,8 @@ func setProjectAutoMove(t *testing.T, e *env, line string) {
 	}
 }
 
-// setGlobalAutoMove writes the user config under the temporary XDG dir.
-func setGlobalAutoMove(t *testing.T, line string) {
+// setGlobalAutoMoveForward writes the user config under the temporary XDG dir.
+func setGlobalAutoMoveForward(t *testing.T, line string) {
 	t.Helper()
 	global := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "kb", "config.toml")
 	if err := os.MkdirAll(filepath.Dir(global), 0o755); err != nil {
@@ -42,9 +42,9 @@ func derivedOf(t *testing.T, v map[string]any) []any {
 	return d
 }
 
-func TestE2EMoveJSONHasEmptyDerivedWhenAutoMoveIsOff(t *testing.T) {
+func TestE2EMoveJSONHasEmptyDerivedWhenAutoMoveForwardIsOff(t *testing.T) {
 	e := newEnv(t)
-	setProjectAutoMove(t, e, "auto_move = false")
+	setProjectAutoMoveForward(t, e, "auto_move_forward = false")
 	storyWithTask(e)
 	moved := e.jsonOf("move", "KB-2", "doing")
 	if d := derivedOf(t, moved); len(d) != 0 {
@@ -55,14 +55,14 @@ func TestE2EMoveJSONHasEmptyDerivedWhenAutoMoveIsOff(t *testing.T) {
 	}
 }
 
-func TestE2EMoveJSONListsTheRegressionWhenAutoMoveIsOff(t *testing.T) {
+func TestE2EMoveJSONListsTheRegressionWhenAutoMoveForwardIsOff(t *testing.T) {
 	e := newEnv(t)
 	storyWithTask(e)
-	e.ok("move", "KB-2", "review") // advances the story while auto_move is on
+	e.ok("move", "KB-2", "review") // advances the story while auto_move_forward is on
 	if got := e.jsonOf("show", "KB-1")["status"]; got != "review" {
 		t.Fatalf("setup: story status = %v, want review", got)
 	}
-	setProjectAutoMove(t, e, "auto_move = false")
+	setProjectAutoMoveForward(t, e, "auto_move_forward = false")
 	moved := e.jsonOf("move", "KB-2", "doing")
 	d := derivedOf(t, moved)
 	if len(d) != 1 {
@@ -77,9 +77,9 @@ func TestE2EMoveJSONListsTheRegressionWhenAutoMoveIsOff(t *testing.T) {
 	}
 }
 
-func TestE2EStoryStaysAfterAllTasksAreDoneWithProjectAutoMoveFalse(t *testing.T) {
+func TestE2EStoryStaysAfterAllTasksAreDoneWithProjectAutoMoveForwardFalse(t *testing.T) {
 	e := newEnv(t)
-	setProjectAutoMove(t, e, "auto_move = false")
+	setProjectAutoMoveForward(t, e, "auto_move_forward = false")
 	e.ok("add", "story", "Login", "--status", "doing")
 	e.ok("add", "task", "A", "--parent", "KB-1", "--status", "todo")
 	e.ok("add", "task", "B", "--parent", "KB-1", "--status", "todo")
@@ -95,9 +95,9 @@ func TestE2EStoryStaysAfterAllTasksAreDoneWithProjectAutoMoveFalse(t *testing.T)
 	}
 }
 
-func TestE2EGlobalAutoMoveFalseStopsTheAdvanceWhenTheProjectIsSilent(t *testing.T) {
+func TestE2EGlobalAutoMoveForwardFalseStopsTheAdvanceWhenTheProjectIsSilent(t *testing.T) {
 	e := newEnv(t)
-	setGlobalAutoMove(t, "auto_move = false")
+	setGlobalAutoMoveForward(t, "auto_move_forward = false")
 	storyWithTask(e)
 	if d := derivedOf(t, e.jsonOf("move", "KB-2", "review")); len(d) != 0 {
 		t.Fatalf("derived = %v, want empty", d)
@@ -107,10 +107,10 @@ func TestE2EGlobalAutoMoveFalseStopsTheAdvanceWhenTheProjectIsSilent(t *testing.
 	}
 }
 
-func TestE2EProjectAutoMoveTrueOverridesGlobalFalse(t *testing.T) {
+func TestE2EProjectAutoMoveForwardTrueOverridesGlobalFalse(t *testing.T) {
 	e := newEnv(t)
-	setGlobalAutoMove(t, "auto_move = false")
-	setProjectAutoMove(t, e, "auto_move = true")
+	setGlobalAutoMoveForward(t, "auto_move_forward = false")
+	setProjectAutoMoveForward(t, e, "auto_move_forward = true")
 	storyWithTask(e)
 	if d := derivedOf(t, e.jsonOf("move", "KB-2", "review")); len(d) != 1 {
 		t.Fatalf("derived = %v, want the story advance", d)

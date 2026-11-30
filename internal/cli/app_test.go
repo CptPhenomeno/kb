@@ -183,10 +183,10 @@ func sessionOf(e *env) *Session {
 	return got
 }
 
-func TestInvalidProjectAutoMoveExitsOne(t *testing.T) {
+func TestInvalidProjectAutoMoveForwardExitsOne(t *testing.T) {
 	e := newEnv(t)
 	cfg := filepath.Join(e.dir, ".kanban", "config.toml")
-	if err := os.WriteFile(cfg, []byte("auto_move = \"no\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(cfg, []byte("auto_move_forward = \"no\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	_, errOut := e.fail(1, "list")
@@ -195,39 +195,39 @@ func TestInvalidProjectAutoMoveExitsOne(t *testing.T) {
 	}
 }
 
-func TestSessionServiceManualAdvanceFollowsProjectAutoMove(t *testing.T) {
+func TestSessionServiceManualAdvanceFollowsProjectAutoMoveForward(t *testing.T) {
 	e := newEnv(t)
 	if sessionOf(e).Service.ManualAdvance {
 		t.Fatal("default config must keep automatic advance")
 	}
 	cfg := filepath.Join(e.dir, ".kanban", "config.toml")
-	if err := os.WriteFile(cfg, []byte("auto_move = false\n"), 0o644); err != nil {
+	if err := os.WriteFile(cfg, []byte("auto_move_forward = false\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if !sessionOf(e).Service.ManualAdvance {
-		t.Fatal("auto_move = false must set ManualAdvance on the session service")
+		t.Fatal("auto_move_forward = false must set ManualAdvance on the session service")
 	}
 }
 
-func TestSessionPicksUpAChangedAutoMoveOnTheNextCommand(t *testing.T) {
+func TestSessionPicksUpAChangedAutoMoveForwardOnTheNextCommand(t *testing.T) {
 	e := newEnv(t)
 	global := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "kb", "config.toml")
 	if err := os.MkdirAll(filepath.Dir(global), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(global, []byte("auto_move = false\n"), 0o644); err != nil {
+	if err := os.WriteFile(global, []byte("auto_move_forward = false\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if !sessionOf(e).Service.ManualAdvance {
-		t.Fatal("global auto_move = false must turn automatic advance off")
+		t.Fatal("global auto_move_forward = false must turn automatic advance off")
 	}
-	if err := os.WriteFile(global, []byte("auto_move = true\n"), 0o644); err != nil {
+	if err := os.WriteFile(global, []byte("auto_move_forward = true\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if sessionOf(e).Service.ManualAdvance {
 		t.Fatal("the changed global file must apply on the next command")
 	}
-	if err := os.WriteFile(global, []byte("auto_move = \"no\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(global, []byte("auto_move_forward = \"no\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	_, errOut := e.fail(1, "list")

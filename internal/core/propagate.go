@@ -53,7 +53,7 @@ func Propagate(s *Snapshot, start string) []DerivedMove {
 }
 
 // PropagateWith is Propagate with the advance branch switchable: with
-// advance false parents are only regressed, never moved forward (auto_move
+// advance false parents are only regressed, never moved forward (auto_move_forward
 // off, SPEC.md AUTO-2). Regression still climbs the hierarchy.
 func PropagateWith(s *Snapshot, start string, advance bool) []DerivedMove {
 	sim := s.clone()

@@ -6,7 +6,7 @@ import (
 	"github.com/CptPhenomeno/kb/internal/core"
 )
 
-// manual switches the harness service to auto_move = false.
+// manual switches the harness service to auto_move_forward = false.
 func (h *harness) manual() { h.svc.ManualAdvance = true }
 
 func TestAdvanceOffKeepsStoryWhenAllTasksDone(t *testing.T) {

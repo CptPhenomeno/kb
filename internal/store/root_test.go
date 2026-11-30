@@ -266,34 +266,34 @@ func TestUnknownBoardCounterValueReadsAsCards(t *testing.T) {
 	}
 }
 
-func TestConfigAutoMoveDefaultsToTrue(t *testing.T) {
+func TestConfigAutoMoveForwardDefaultsToTrue(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.toml")
 	writeFile(t, path, "prefix = \"API\"\n")
 	cfg, err := LoadConfig(path)
-	if err != nil || !cfg.AutoMove {
-		t.Fatalf("absent auto_move: %+v, %v; want true", cfg, err)
+	if err != nil || !cfg.AutoMoveForward {
+		t.Fatalf("absent auto_move_forward: %+v, %v; want true", cfg, err)
 	}
-	if cfg, _ := LoadConfig(filepath.Join(t.TempDir(), "none.toml")); !cfg.AutoMove {
-		t.Fatal("missing file must default auto_move to true")
+	if cfg, _ := LoadConfig(filepath.Join(t.TempDir(), "none.toml")); !cfg.AutoMoveForward {
+		t.Fatal("missing file must default auto_move_forward to true")
 	}
 }
 
-func TestConfigAutoMoveFalse(t *testing.T) {
+func TestConfigAutoMoveForwardFalse(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.toml")
-	writeFile(t, path, "auto_move = false\n")
+	writeFile(t, path, "auto_move_forward = false\n")
 	cfg, err := LoadConfig(path)
-	if err != nil || cfg.AutoMove {
-		t.Fatalf("auto_move = false: %+v, %v", cfg, err)
+	if err != nil || cfg.AutoMoveForward {
+		t.Fatalf("auto_move_forward = false: %+v, %v", cfg, err)
 	}
-	writeFile(t, path, "auto_move = true\n")
-	if cfg, err = LoadConfig(path); err != nil || !cfg.AutoMove {
-		t.Fatalf("auto_move = true: %+v, %v", cfg, err)
+	writeFile(t, path, "auto_move_forward = true\n")
+	if cfg, err = LoadConfig(path); err != nil || !cfg.AutoMoveForward {
+		t.Fatalf("auto_move_forward = true: %+v, %v", cfg, err)
 	}
 }
 
-func TestConfigAutoMoveRejectsNonBoolean(t *testing.T) {
+func TestConfigAutoMoveForwardRejectsNonBoolean(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.toml")
-	writeFile(t, path, "auto_move = \"no\"\n")
+	writeFile(t, path, "auto_move_forward = \"no\"\n")
 	_, err := LoadConfig(path)
 	if err == nil || !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), "no") {
 		t.Fatalf("err = %v, want it to name the file and the value", err)

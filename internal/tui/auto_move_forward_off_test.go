@@ -10,7 +10,7 @@ import (
 	"github.com/CptPhenomeno/kb/internal/store"
 )
 
-func TestMovingAChildKeepsTheParentColumnWhenAutoMoveIsOff(t *testing.T) {
+func TestMovingAChildKeepsTheParentColumnWhenAutoMoveForwardIsOff(t *testing.T) {
 	db, err := store.Open(filepath.Join(t.TempDir(), "kb.db"))
 	if err != nil {
 		t.Fatal(err)
