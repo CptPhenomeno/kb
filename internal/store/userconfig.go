@@ -19,6 +19,10 @@ type UserPrefs struct {
 	BoardSort    string `toml:"board_sort,omitempty"`    // "recent" or "manual"
 	CommandBar   string `toml:"command_bar,omitempty"`   // "compact" or "full"
 	BoardCounter string `toml:"board_counter,omitempty"` // "cards" or "points"
+
+	// AutoMoveForward is the default for boards that do not set it; nil
+	// means not set. Read and validated by ResolveAutoMoveForward.
+	AutoMoveForward *bool `toml:"auto_move_forward,omitempty"`
 }
 
 // Counter is the lane counter mode: "points", or "cards" for a missing or
