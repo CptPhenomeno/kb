@@ -19,14 +19,14 @@ const (
 // the project config wins, then the user config, then the default true. A key
 // missing in a file defers to the next level. Unlike the other user
 // preferences, a non-boolean auto_move in the user config is an error. The
-// user file is read on every call.
+// user file is read and validated on every call, even when the project wins.
 func ResolveAutoMove(project Config) (bool, AutoMoveSource, error) {
-	if project.AutoMoveSet {
-		return project.AutoMove, AutoMoveProject, nil
-	}
-	v, ok, err := loadUserAutoMove()
+	v, ok, err := loadUserAutoMove() // always validated, even when the project wins
 	if err != nil {
 		return true, AutoMoveDefault, err
+	}
+	if project.AutoMoveSet {
+		return project.AutoMove, AutoMoveProject, nil
 	}
 	if ok {
 		return v, AutoMoveGlobal, nil

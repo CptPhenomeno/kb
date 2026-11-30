@@ -86,9 +86,10 @@ func TestAutoMoveNonBooleanInGlobalConfigIsAnError(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), "no") {
 		t.Fatalf("err = %v, want it to name the file and the value", err)
 	}
-	// A project value masks the global one, which is then not even read.
-	if _, _, err := ResolveAutoMove(projectConfig(t, "auto_move = true\n")); err != nil {
-		t.Fatalf("project value set: err = %v", err)
+	// The project value decides, but an invalid global value still fails.
+	_, _, err = ResolveAutoMove(projectConfig(t, "auto_move = false\n"))
+	if err == nil || !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), "no") {
+		t.Fatalf("project set: err = %v, want it to name the global file and value", err)
 	}
 }
 
