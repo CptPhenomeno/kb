@@ -54,8 +54,9 @@ type Service struct {
 	Now      func() time.Time
 	Prefix   string
 	ClaimTTL time.Duration
-	// ManualAdvance is true when auto_move is off. Its zero value keeps the
-	// automatic advance of parents; no behavior depends on it yet.
+	// ManualAdvance is true when auto_move is off: propagation then only
+	// regresses parents and never advances them. Its zero value keeps the
+	// automatic advance.
 	ManualAdvance bool
 }
 
@@ -922,7 +923,7 @@ func (o *op) propagate(id string) ([]DerivedMove, error) {
 	if err != nil {
 		return nil, err
 	}
-	moves := Propagate(snap, id)
+	moves := PropagateWith(snap, id, !o.s.ManualAdvance)
 	for _, m := range moves {
 		it, err := o.tx.GetItem(m.ID)
 		if err != nil {

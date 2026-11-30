@@ -49,6 +49,13 @@ func IndicatedStatus(children []*Item) Status {
 // Requirements are checked on entry only, so being blocked never makes an
 // item leave doing (SPEC.md §4.7).
 func Propagate(s *Snapshot, start string) []DerivedMove {
+	return PropagateWith(s, start, true)
+}
+
+// PropagateWith is Propagate with the advance branch switchable: with
+// advance false parents are only regressed, never moved forward (auto_move
+// off, SPEC.md AUTO-2). Regression still climbs the hierarchy.
+func PropagateWith(s *Snapshot, start string, advance bool) []DerivedMove {
 	sim := s.clone()
 	var moves []DerivedMove
 	for id := start; id != ""; {
@@ -56,7 +63,7 @@ func Propagate(s *Snapshot, start string) []DerivedMove {
 		if item == nil {
 			break
 		}
-		to, ok := nextStatus(sim, item)
+		to, ok := nextStatus(sim, item, advance)
 		if !ok {
 			break
 		}
@@ -67,13 +74,14 @@ func Propagate(s *Snapshot, start string) []DerivedMove {
 	return moves
 }
 
-// nextStatus returns the status item should move to, if any.
-func nextStatus(s *Snapshot, item *Item) (Status, bool) {
+// nextStatus returns the status item should move to, if any. With advance
+// false only regressions are returned.
+func nextStatus(s *Snapshot, item *Item, advance bool) (Status, bool) {
 	children := s.Children(item.ID)
 	if len(children) == 0 {
 		return item.Status, false
 	}
-	if indicated := IndicatedStatus(children); item.Status.Before(indicated) {
+	if indicated := IndicatedStatus(children); advance && item.Status.Before(indicated) {
 		for st := indicated; item.Status.Before(st); st-- {
 			if len(CheckRequirements(s, item, st)) == 0 {
 				return st, true
