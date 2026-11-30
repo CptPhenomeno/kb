@@ -572,3 +572,9 @@ func TestNextClaimOfATodoTaskMovesItToDoing(t *testing.T) {
 		t.Fatalf("Next --claim = %+v, %v; want %s in doing", got, err, task.ID)
 	}
 }
+
+func TestZeroValueServiceKeepsAutomaticAdvance(t *testing.T) {
+	if (&core.Service{}).ManualAdvance {
+		t.Fatal("a zero Service must keep automatic advance")
+	}
+}

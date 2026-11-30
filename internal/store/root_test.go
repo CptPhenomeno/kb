@@ -265,3 +265,37 @@ func TestUnknownBoardCounterValueReadsAsCards(t *testing.T) {
 		t.Fatalf("unknown value reads %q, want cards", got)
 	}
 }
+
+func TestConfigAutoMoveDefaultsToTrue(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	writeFile(t, path, "prefix = \"API\"\n")
+	cfg, err := LoadConfig(path)
+	if err != nil || !cfg.AutoMove {
+		t.Fatalf("absent auto_move: %+v, %v; want true", cfg, err)
+	}
+	if cfg, _ := LoadConfig(filepath.Join(t.TempDir(), "none.toml")); !cfg.AutoMove {
+		t.Fatal("missing file must default auto_move to true")
+	}
+}
+
+func TestConfigAutoMoveFalse(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	writeFile(t, path, "auto_move = false\n")
+	cfg, err := LoadConfig(path)
+	if err != nil || cfg.AutoMove {
+		t.Fatalf("auto_move = false: %+v, %v", cfg, err)
+	}
+	writeFile(t, path, "auto_move = true\n")
+	if cfg, err = LoadConfig(path); err != nil || !cfg.AutoMove {
+		t.Fatalf("auto_move = true: %+v, %v", cfg, err)
+	}
+}
+
+func TestConfigAutoMoveRejectsNonBoolean(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	writeFile(t, path, "auto_move = \"no\"\n")
+	_, err := LoadConfig(path)
+	if err == nil || !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), "no") {
+		t.Fatalf("err = %v, want it to name the file and the value", err)
+	}
+}

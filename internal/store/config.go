@@ -15,11 +15,12 @@ type Config struct {
 	Prefix   string        // Item ID prefix, e.g. "KB" for KB-17.
 	ClaimTTL time.Duration // How long a claim lasts without writes.
 	Theme    string        // TUI color theme; "" means the default. KB_THEME overrides it.
+	AutoMove bool          // Whether parents advance on their own; false keeps only automatic moves back.
 }
 
 // DefaultConfig returns the configuration used when config.toml is missing
 // or leaves a field unset.
-func DefaultConfig() Config { return Config{Prefix: "KB", ClaimTTL: 15 * time.Minute} }
+func DefaultConfig() Config { return Config{Prefix: "KB", ClaimTTL: 15 * time.Minute, AutoMove: true} }
 
 var prefixPattern = regexp.MustCompile(`^[A-Z][A-Z0-9]*$`)
 
@@ -37,6 +38,7 @@ type fileConfig struct {
 	Prefix   *string `toml:"prefix"`
 	ClaimTTL *string `toml:"claim_ttl"`
 	Theme    *string `toml:"theme"`
+	AutoMove any     `toml:"auto_move"`
 }
 
 // LoadConfig reads config.toml at path. A missing file yields the defaults.
@@ -64,6 +66,13 @@ func LoadConfig(path string) (Config, error) {
 	}
 	if fc.Theme != nil {
 		cfg.Theme = *fc.Theme
+	}
+	if fc.AutoMove != nil {
+		b, ok := fc.AutoMove.(bool)
+		if !ok {
+			return cfg, fmt.Errorf("%s: invalid auto_move %#v: use true or false", path, fc.AutoMove)
+		}
+		cfg.AutoMove = b
 	}
 	return cfg, nil
 }

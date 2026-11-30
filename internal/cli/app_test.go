@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -171,5 +173,38 @@ func TestUnknownCommandListsTiedSuggestions(t *testing.T) {
 	_, errOut := e.fail(1, "li")
 	if !strings.Contains(errOut, `did you mean "list" or "link"?`) {
 		t.Fatalf("stderr = %q, want the commands that start with li", errOut)
+	}
+}
+
+func sessionOf(e *env) *Session {
+	var got *Session
+	e.tui = func(_ context.Context, s *Session) error { got = s; return nil }
+	e.ok()
+	return got
+}
+
+func TestInvalidProjectAutoMoveExitsOne(t *testing.T) {
+	e := newEnv(t)
+	cfg := filepath.Join(e.dir, ".kanban", "config.toml")
+	if err := os.WriteFile(cfg, []byte("auto_move = \"no\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, errOut := e.fail(1, "list")
+	if !strings.Contains(errOut, cfg) || !strings.Contains(errOut, "no") {
+		t.Fatalf("stderr = %q, want the file and the value", errOut)
+	}
+}
+
+func TestSessionServiceManualAdvanceFollowsProjectAutoMove(t *testing.T) {
+	e := newEnv(t)
+	if sessionOf(e).Service.ManualAdvance {
+		t.Fatal("default config must keep automatic advance")
+	}
+	cfg := filepath.Join(e.dir, ".kanban", "config.toml")
+	if err := os.WriteFile(cfg, []byte("auto_move = false\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !sessionOf(e).Service.ManualAdvance {
+		t.Fatal("auto_move = false must set ManualAdvance on the session service")
 	}
 }

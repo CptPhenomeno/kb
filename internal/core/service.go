@@ -54,6 +54,9 @@ type Service struct {
 	Now      func() time.Time
 	Prefix   string
 	ClaimTTL time.Duration
+	// ManualAdvance is true when auto_move is off. Its zero value keeps the
+	// automatic advance of parents; no behavior depends on it yet.
+	ManualAdvance bool
 }
 
 // Patch lists the fields Edit changes; nil fields are left untouched.
