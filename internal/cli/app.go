@@ -178,7 +178,12 @@ func (c *cli) open() (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	svc := &core.Service{Store: db, Now: c.app.Now, Prefix: cfg.Prefix, ClaimTTL: cfg.ClaimTTL, ManualAdvance: !cfg.AutoMove}
+	autoMove, _, err := store.ResolveAutoMove(cfg)
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	svc := &core.Service{Store: db, Now: c.app.Now, Prefix: cfg.Prefix, ClaimTTL: cfg.ClaimTTL, ManualAdvance: !autoMove}
 	return &Session{Service: svc, DB: db, Config: cfg, Root: root, Actor: c.actor()}, nil
 }
 

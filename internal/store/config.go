@@ -12,10 +12,11 @@ import (
 
 // Config is the board configuration stored in .kanban/config.toml.
 type Config struct {
-	Prefix   string        // Item ID prefix, e.g. "KB" for KB-17.
-	ClaimTTL time.Duration // How long a claim lasts without writes.
-	Theme    string        // TUI color theme; "" means the default. KB_THEME overrides it.
-	AutoMove bool          // Whether parents advance on their own; false keeps only automatic moves back.
+	Prefix      string        // Item ID prefix, e.g. "KB" for KB-17.
+	ClaimTTL    time.Duration // How long a claim lasts without writes.
+	Theme       string        // TUI color theme; "" means the default. KB_THEME overrides it.
+	AutoMoveSet bool          // Whether the file set auto_move itself, as opposed to the default.
+	AutoMove    bool          // Whether parents advance on their own; false keeps only automatic moves back.
 }
 
 // DefaultConfig returns the configuration used when config.toml is missing
@@ -73,6 +74,7 @@ func LoadConfig(path string) (Config, error) {
 			return cfg, fmt.Errorf("%s: invalid auto_move %#v: use true or false", path, fc.AutoMove)
 		}
 		cfg.AutoMove = b
+		cfg.AutoMoveSet = true
 	}
 	return cfg, nil
 }

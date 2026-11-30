@@ -208,3 +208,30 @@ func TestSessionServiceManualAdvanceFollowsProjectAutoMove(t *testing.T) {
 		t.Fatal("auto_move = false must set ManualAdvance on the session service")
 	}
 }
+
+func TestSessionPicksUpAChangedAutoMoveOnTheNextCommand(t *testing.T) {
+	e := newEnv(t)
+	global := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "kb", "config.toml")
+	if err := os.MkdirAll(filepath.Dir(global), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(global, []byte("auto_move = false\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !sessionOf(e).Service.ManualAdvance {
+		t.Fatal("global auto_move = false must turn automatic advance off")
+	}
+	if err := os.WriteFile(global, []byte("auto_move = true\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if sessionOf(e).Service.ManualAdvance {
+		t.Fatal("the changed global file must apply on the next command")
+	}
+	if err := os.WriteFile(global, []byte("auto_move = \"no\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, errOut := e.fail(1, "list")
+	if !strings.Contains(errOut, global) || !strings.Contains(errOut, "no") {
+		t.Fatalf("stderr = %q, want the global file and the value", errOut)
+	}
+}

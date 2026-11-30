@@ -26,6 +26,7 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // never read the real user config
 	e := &env{t: t, dir: t.TempDir(), now: time.Date(2026, 11, 9, 14, 0, 0, 0, time.UTC),
 		vars: map[string]string{}}
 	e.vars["KB_DIR"] = e.dir
