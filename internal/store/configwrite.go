@@ -2,12 +2,13 @@ package store
 
 import (
 	"errors"
-	"github.com/BurntSushi/toml"
 	"io/fs"
 	"os"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/BurntSushi/toml"
 )
 
 // The project config.toml is versioned and may carry comments, so the
