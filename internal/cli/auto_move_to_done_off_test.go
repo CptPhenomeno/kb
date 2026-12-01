@@ -109,7 +109,7 @@ func TestE2EGlobalAutoMoveToDoneFalseStopsTheAdvanceWhenTheProjectIsSilent(t *te
 
 func TestE2EProjectAutoMoveToDoneTrueOverridesGlobalFalse(t *testing.T) {
 	e := newEnv(t)
-	setGlobalAutoMoveToDone(t, "auto_move_forward = false")
+	setGlobalAutoMoveToDone(t, "auto_move_to_done = false")
 	setProjectAutoMoveToDone(t, e, "auto_move_to_done = true")
 	storyWithTask(e)
 	if d := derivedOf(t, e.jsonOf("move", "KB-2", "review")); len(d) != 1 {

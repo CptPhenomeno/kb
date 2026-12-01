@@ -48,6 +48,9 @@ func loadUserAutoMoveToDone() (value, set bool, err error) {
 	if _, derr := toml.DecodeFile(path, &raw); derr != nil {
 		return false, false, nil
 	}
+	if _, old := raw["auto_move_forward"]; old {
+		return false, false, legacyKeyError(path)
+	}
 	v, present := raw["auto_move_to_done"]
 	if !present {
 		return false, false, nil

@@ -42,6 +42,15 @@ type fileConfig struct {
 	ClaimTTL       *string `toml:"claim_ttl"`
 	Theme          *string `toml:"theme"`
 	AutoMoveToDone any     `toml:"auto_move_to_done"`
+
+	// AutoMoveForward is only detected, never read as a value.
+	AutoMoveForward any `toml:"auto_move_forward"`
+}
+
+// legacyKeyError is the error for the replaced auto_move_forward key in the
+// config file at path.
+func legacyKeyError(path string) error {
+	return fmt.Errorf("%s: auto_move_forward was replaced by auto_move_to_done (parents now stop before done, not before any advance): rename the key", path)
 }
 
 // LoadConfig reads config.toml at path. A missing file yields the defaults.
@@ -53,6 +62,9 @@ func LoadConfig(path string) (Config, error) {
 			return cfg, nil
 		}
 		return cfg, fmt.Errorf("read %s: %w", path, err)
+	}
+	if fc.AutoMoveForward != nil {
+		return cfg, legacyKeyError(path)
 	}
 	if fc.Prefix != nil {
 		if err := ValidatePrefix(*fc.Prefix); err != nil {
