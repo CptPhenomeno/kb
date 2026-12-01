@@ -508,7 +508,7 @@ func TestHelpFormTabGoldenAt160By48(t *testing.T) {
 func TestHelpBoardTabSaysParentsAdvanceOnlyWithAutoMoveToDone(t *testing.T) {
 	found := false
 	for _, h := range viewKeys[viewBoard] {
-		if strings.Contains(h.help, "auto_move_forward") {
+		if strings.Contains(h.help, "auto_move_to_done") {
 			found = true
 		}
 	}

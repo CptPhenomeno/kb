@@ -315,10 +315,13 @@ func TestHelpTextsDoNotMentionLabels(t *testing.T) {
 func TestGuideMentionsAutoMoveToDoneAndSync(t *testing.T) {
 	e := newEnv(t)
 	out := e.ok("guide")
-	for _, want := range []string{"auto_move_forward", "kb sync", "kb config", "--dry-run"} {
+	for _, want := range []string{"auto_move_to_done", "up to review", "kb sync", "kb config", "--dry-run"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("guide does not mention %q", want)
 		}
+	}
+	if strings.Contains(out, "auto_move_forward") {
+		t.Error("guide still mentions auto_move_forward")
 	}
 }
 
@@ -329,8 +332,9 @@ func TestReadmeDocumentsAutoMoveToDone(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"auto_move_forward", "project", "global", "kb config set", "kb config unset",
-		"--global", "kb sync", "--dry-run",
+		"auto_move_to_done", "project", "global", "kb config set", "kb config unset",
+		"--global", "kb sync", "--dry-run", "up to review", "was replaced by auto_move_to_done",
+		"kb config set auto_move_to_done",
 	} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("README does not mention %q", want)
@@ -345,7 +349,7 @@ func TestCLIJSONDocumentsConfigAndSync(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"kb config", "kb sync", `"auto_move_forward"`, `"source"`, `"level"`,
+		"kb config", "kb sync", `"auto_move_to_done"`, `"source"`, `"level"`,
 		`"dry_run"`, `"moves"`, "applied",
 	} {
 		if !strings.Contains(string(raw), want) {
