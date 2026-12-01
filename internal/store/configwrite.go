@@ -19,10 +19,14 @@ import (
 // to the value, the value, and whatever follows it (spaces, a comment).
 var autoMoveToDoneLine = regexp.MustCompile(`^(\s*auto_move_to_done\s*=\s*)([^\s#]*)(.*)$`)
 
+// autoMoveForwardLine matches an assignment of the old, refused key.
+var autoMoveForwardLine = regexp.MustCompile(`^\s*auto_move_forward\s*=`)
+
 // SetProjectAutoMoveToDone sets auto_move_to_done in the project config at
 // path. An existing line is changed in place (keeping a trailing comment);
 // otherwise a line is appended at the end. The file is left untouched when it
-// already holds that value. A missing file is created.
+// already holds that value and has no auto_move_forward line; every such line
+// is removed (SPEC MTD-3). A missing file is created.
 func SetProjectAutoMoveToDone(path string, value bool) error {
 	data, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -35,30 +39,38 @@ func SetProjectAutoMoveToDone(path string, value bool) error {
 		eol = "\r\n"
 	}
 
-	lines := strings.Split(text, "\n")
+	all := strings.Split(text, "\n")
+	lines := all[:0:0]
+	for _, line := range all {
+		if !autoMoveForwardLine.MatchString(line) {
+			lines = append(lines, line)
+		}
+	}
+	dropped := len(lines) != len(all)
 	found := false
+	changed := false
 	for i, line := range lines {
 		cr := strings.HasSuffix(line, "\r")
 		m := autoMoveToDoneLine.FindStringSubmatch(strings.TrimSuffix(line, "\r"))
 		if m == nil {
 			continue
 		}
-		if m[2] == want {
-			return nil
-		}
-		lines[i] = m[1] + want + m[3]
-		if cr {
-			lines[i] += "\r"
-		}
 		found = true
+		if m[2] != want {
+			lines[i] = m[1] + want + m[3]
+			if cr {
+				lines[i] += "\r"
+			}
+			changed = true
+		}
 		break
 	}
+	if found && !changed && !dropped {
+		return nil
+	}
 
-	var out string
-	if found {
-		out = strings.Join(lines, "\n")
-	} else {
-		out = text
+	out := strings.Join(lines, "\n")
+	if !found {
 		if out != "" && !strings.HasSuffix(out, "\n") {
 			out += eol
 		}
@@ -68,8 +80,8 @@ func SetProjectAutoMoveToDone(path string, value bool) error {
 }
 
 // UnsetProjectAutoMoveToDone removes the auto_move_to_done line from the
-// project config at path, leaving everything else as it is. The file is left
-// untouched when the key is absent or the file does not exist.
+// project config at path, together with any auto_move_forward line, leaving
+// everything else as it is. The file is left untouched when both are absent or the file does not exist.
 func UnsetProjectAutoMoveToDone(path string) error {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -81,7 +93,7 @@ func UnsetProjectAutoMoveToDone(path string) error {
 	lines := strings.Split(string(data), "\n")
 	kept := lines[:0:0]
 	for _, line := range lines {
-		if autoMoveToDoneLine.MatchString(strings.TrimSuffix(line, "\r")) {
+		if autoMoveToDoneLine.MatchString(strings.TrimSuffix(line, "\r")) || autoMoveForwardLine.MatchString(line) {
 			continue
 		}
 		kept = append(kept, line)
@@ -105,7 +117,7 @@ func writeFilePreservingMode(path, content string) error {
 // The file is not rewritten when it already holds that value.
 func SetUserAutoMoveToDone(value bool) error {
 	p := LoadUserPrefs()
-	if p.AutoMoveToDone != nil && *p.AutoMoveToDone == value {
+	if p.AutoMoveToDone != nil && *p.AutoMoveToDone == value && !userHasOldKey() {
 		return nil
 	}
 	p.AutoMoveToDone = &value
@@ -118,11 +130,26 @@ func SetUserAutoMoveToDone(value bool) error {
 func UnsetUserAutoMoveToDone() error {
 	p := LoadUserPrefs()
 	// An invalid value reads as unset in the prefs but is still in the file.
-	if _, present := userAutoMoveToDoneRaw(); !present {
+	if _, present := userAutoMoveToDoneRaw(); !present && !userHasOldKey() {
 		return nil
 	}
 	p.AutoMoveToDone = nil
 	return SaveUserPrefs(p)
+}
+
+// userHasOldKey reports whether the user config still has auto_move_forward.
+// SaveUserPrefs only encodes known preferences, so rewriting drops it.
+func userHasOldKey() bool {
+	path, err := userConfigPath()
+	if err != nil {
+		return false
+	}
+	var raw map[string]any
+	if _, err := toml.DecodeFile(path, &raw); err != nil {
+		return false
+	}
+	_, ok := raw["auto_move_forward"]
+	return ok
 }
 
 // userAutoMoveToDoneRaw returns the the option value in the user
