@@ -120,3 +120,111 @@ func TestE2EProjectAutoMoveToDoneTrueOverridesGlobalFalse(t *testing.T) {
 		t.Fatalf("story status = %v, want review", got)
 	}
 }
+
+// derivedTargets returns the "to" status of every entry of derived.
+func derivedTargets(t *testing.T, v map[string]any) []string {
+	t.Helper()
+	var out []string
+	for _, x := range derivedOf(t, v) {
+		out = append(out, x.(map[string]any)["to"].(string))
+	}
+	return out
+}
+
+func TestE2EMoveJSONDerivedStopsAtReviewWhenAutoMoveToDoneIsOff(t *testing.T) {
+	e := newEnv(t)
+	setProjectAutoMoveToDone(t, e, "auto_move_to_done = false")
+	storyWithTask(e)
+	if got := derivedTargets(t, e.jsonOf("move", "KB-2", "doing")); len(got) != 1 || got[0] != "doing" {
+		t.Fatalf("derived targets = %v, want [doing]", got)
+	}
+	if got := derivedTargets(t, e.jsonOf("move", "KB-2", "review")); len(got) != 1 || got[0] != "review" {
+		t.Fatalf("derived targets = %v, want [review]", got)
+	}
+	if got := derivedTargets(t, e.jsonOf("move", "KB-2", "done")); len(got) != 0 {
+		t.Fatalf("derived targets = %v, want none: the story must not reach done", got)
+	}
+	if got := e.jsonOf("show", "KB-1")["status"]; got != "review" {
+		t.Fatalf("story status = %v, want review", got)
+	}
+}
+
+func TestE2EMoveJSONDerivedReachesDoneWithAutoMoveToDoneOnOrUnset(t *testing.T) {
+	for name, line := range map[string]string{"unset": "", "true": "auto_move_to_done = true"} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			if line != "" {
+				setProjectAutoMoveToDone(t, e, line)
+			}
+			storyWithTask(e)
+			e.ok("move", "KB-2", "doing")
+			e.ok("move", "KB-2", "review")
+			got := derivedTargets(t, e.jsonOf("move", "KB-2", "done"))
+			if len(got) != 1 || got[0] != "done" {
+				t.Fatalf("derived targets = %v, want [done]", got)
+			}
+			if s := e.jsonOf("show", "KB-1")["status"]; s != "done" {
+				t.Fatalf("story status = %v, want done", s)
+			}
+		})
+	}
+}
+
+func TestE2EStoryFollowsItsTasksToDoingAndReviewWithAutoMoveToDoneFalse(t *testing.T) {
+	e := newEnv(t)
+	setProjectAutoMoveToDone(t, e, "auto_move_to_done = false")
+	storyWithTask(e)
+	for _, st := range []string{"doing", "review"} {
+		e.ok("move", "KB-2", st)
+		if got := e.jsonOf("show", "KB-1")["status"]; got != st {
+			t.Fatalf("after the task moved to %s the story is %v", st, got)
+		}
+	}
+}
+
+func TestE2EStoryStaysInReviewAfterEveryCriterionIsChecked(t *testing.T) {
+	e := newEnv(t)
+	setProjectAutoMoveToDone(t, e, "auto_move_to_done = false")
+	storyWithTask(e)
+	e.ok("accept", "KB-1", "add", "works")
+	e.ok("move", "KB-2", "doing")
+	e.ok("move", "KB-2", "review")
+	e.ok("move", "KB-2", "done")
+	if got := e.jsonOf("show", "KB-1")["status"]; got != "review" {
+		t.Fatalf("story status = %v, want review", got)
+	}
+	e.ok("accept", "KB-1", "check", "1")
+	if got := e.jsonOf("show", "KB-1")["status"]; got != "review" {
+		t.Fatalf("story status = %v, must stay in review after the last criterion", got)
+	}
+}
+
+func TestE2ESyncTakesTheStoryToDoneAfterTheWorkScenario(t *testing.T) {
+	e := newEnv(t)
+	setProjectAutoMoveToDone(t, e, "auto_move_to_done = false")
+	storyWithTask(e)
+	e.ok("accept", "KB-1", "add", "works")
+	e.ok("move", "KB-2", "doing")
+	e.ok("move", "KB-2", "review")
+	e.ok("move", "KB-2", "done")
+	e.ok("accept", "KB-1", "check", "1")
+	if got := e.ok("sync"); got != "KB-1 review → done\n" {
+		t.Fatalf("sync = %q", got)
+	}
+	if got := e.jsonOf("show", "KB-1")["status"]; got != "done" {
+		t.Fatalf("story status = %v, want done", got)
+	}
+}
+
+func TestE2EProjectTrueOverridesGlobalFalseUpToDone(t *testing.T) {
+	e := newEnv(t)
+	setGlobalAutoMoveToDone(t, "auto_move_to_done = false")
+	setProjectAutoMoveToDone(t, e, "auto_move_to_done = true")
+	storyWithTask(e)
+	e.ok("move", "KB-2", "doing")
+	e.ok("move", "KB-2", "review")
+	e.ok("move", "KB-2", "done")
+	if got := e.jsonOf("show", "KB-1")["status"]; got != "done" {
+		t.Fatalf("story status = %v, want done", got)
+	}
+}
