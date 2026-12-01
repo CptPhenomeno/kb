@@ -215,19 +215,19 @@ func TestSessionPicksUpAChangedAutoMoveToDoneOnTheNextCommand(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(global), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(global, []byte("auto_move_forward = false\n"), 0o644); err != nil {
+	if err := os.WriteFile(global, []byte("auto_move_to_done = false\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if !sessionOf(e).Service.ManualDone {
-		t.Fatal("global auto_move_forward = false must turn automatic advance off")
+		t.Fatal("global auto_move_to_done = false must turn automatic advance off")
 	}
-	if err := os.WriteFile(global, []byte("auto_move_forward = true\n"), 0o644); err != nil {
+	if err := os.WriteFile(global, []byte("auto_move_to_done = true\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if sessionOf(e).Service.ManualDone {
 		t.Fatal("the changed global file must apply on the next command")
 	}
-	if err := os.WriteFile(global, []byte("auto_move_forward = \"no\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(global, []byte("auto_move_to_done = \"no\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	_, errOut := e.fail(1, "list")

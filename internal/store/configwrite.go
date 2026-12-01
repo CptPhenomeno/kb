@@ -136,6 +136,6 @@ func userAutoMoveToDoneRaw() (any, bool) {
 	if _, err := toml.DecodeFile(path, &raw); err != nil {
 		return nil, false
 	}
-	v, ok := raw["auto_move_forward"]
+	v, ok := raw["auto_move_to_done"]
 	return v, ok
 }

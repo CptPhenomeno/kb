@@ -180,7 +180,7 @@ func TestGlobalSetKeepsOtherPreferences(t *testing.T) {
 
 func TestGlobalUnsetRemovesOnlyAutoMoveToDone(t *testing.T) {
 	dir := automoveEnv(t)
-	path := writeGlobal(t, dir, "theme = \"nord\"\nauto_move_forward = false\n")
+	path := writeGlobal(t, dir, "theme = \"nord\"\nauto_move_to_done = false\n")
 	if err := UnsetUserAutoMoveToDone(); err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +201,7 @@ func TestGlobalUnsetRemovesOnlyAutoMoveToDone(t *testing.T) {
 
 func TestGlobalSetAndUnsetRepairInvalidAutoMoveToDone(t *testing.T) {
 	dir := automoveEnv(t)
-	body := "theme = \"nord\"\nboard_counter = \"points\"\nauto_move_forward = \"no\"\n"
+	body := "theme = \"nord\"\nboard_counter = \"points\"\nauto_move_to_done = \"no\"\n"
 	path := writeGlobal(t, dir, body)
 
 	if p := LoadUserPrefs(); p.Theme != "nord" || p.BoardCounter != "points" || p.AutoMoveToDone != nil {

@@ -22,7 +22,7 @@ type UserPrefs struct {
 
 	// AutoMoveToDone is the default for boards that do not set it; nil
 	// means not set. Read and validated by ResolveAutoMoveToDone.
-	AutoMoveToDone *bool `toml:"auto_move_forward,omitempty"`
+	AutoMoveToDone *bool `toml:"auto_move_to_done,omitempty"`
 }
 
 // Counter is the lane counter mode: "points", or "cards" for a missing or
@@ -55,7 +55,7 @@ func LoadUserPrefs() UserPrefs {
 	// (ResolveAutoMoveToDone reports it).
 	raw := struct {
 		UserPrefs
-		AutoMoveToDone any `toml:"auto_move_forward"`
+		AutoMoveToDone any `toml:"auto_move_to_done"`
 	}{}
 	_, _ = toml.DecodeFile(path, &raw)
 	p = raw.UserPrefs

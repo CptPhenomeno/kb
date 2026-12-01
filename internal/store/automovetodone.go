@@ -48,13 +48,13 @@ func loadUserAutoMoveToDone() (value, set bool, err error) {
 	if _, derr := toml.DecodeFile(path, &raw); derr != nil {
 		return false, false, nil
 	}
-	v, present := raw["auto_move_forward"]
+	v, present := raw["auto_move_to_done"]
 	if !present {
 		return false, false, nil
 	}
 	b, ok := v.(bool)
 	if !ok {
-		return false, false, fmt.Errorf("%s: invalid auto_move_forward %#v: use true or false", path, v)
+		return false, false, fmt.Errorf("%s: invalid auto_move_to_done %#v: use true or false", path, v)
 	}
 	return b, true, nil
 }

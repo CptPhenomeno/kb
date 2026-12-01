@@ -36,7 +36,7 @@ func TestE2EConfigPrintsValueAndSourceForEachLevel(t *testing.T) {
 	if got := e.ok("config"); got != "auto_move_forward = true (default)\n" {
 		t.Fatalf("default: %q", got)
 	}
-	setGlobalAutoMoveToDone(t, "auto_move_forward = false")
+	setGlobalAutoMoveToDone(t, "auto_move_to_done = false")
 	if got := e.ok("config"); got != "auto_move_forward = false (global)\n" {
 		t.Fatalf("global: %q", got)
 	}
@@ -73,7 +73,7 @@ func TestE2EConfigSetWritesTheProjectFile(t *testing.T) {
 func TestE2EConfigSetGlobalWritesTheGlobalFile(t *testing.T) {
 	e := newEnv(t)
 	e.ok("config", "set", "auto_move_forward", "false", "--global")
-	if !strings.Contains(readFile(t, globalConfigPath()), "auto_move_forward = false") {
+	if !strings.Contains(readFile(t, globalConfigPath()), "auto_move_to_done = false") {
 		t.Fatal("global file lacks the line")
 	}
 	if got := e.ok("config"); got != "auto_move_forward = false (global)\n" {
@@ -83,7 +83,7 @@ func TestE2EConfigSetGlobalWritesTheGlobalFile(t *testing.T) {
 
 func TestE2EConfigUnsetLetsTheNextLevelDecide(t *testing.T) {
 	e := newEnv(t)
-	setGlobalAutoMoveToDone(t, "auto_move_forward = false")
+	setGlobalAutoMoveToDone(t, "auto_move_to_done = false")
 	e.ok("config", "set", "auto_move_forward", "true")
 	e.ok("config", "unset", "auto_move_forward")
 	if got := e.ok("config"); got != "auto_move_forward = false (global)\n" {

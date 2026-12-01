@@ -46,7 +46,7 @@ func TestAutoMoveToDoneDefaultsToTrueFromDefault(t *testing.T) {
 
 func TestAutoMoveToDoneGlobalFalseAppliesWhenProjectIsSilent(t *testing.T) {
 	dir := automoveEnv(t)
-	writeGlobal(t, dir, "auto_move_forward = false\n")
+	writeGlobal(t, dir, "auto_move_to_done = false\n")
 	v, src, err := ResolveAutoMoveToDone(projectConfig(t, "prefix = \"KB\"\n"))
 	if err != nil || v || src != AutoMoveToDoneGlobal {
 		t.Fatalf("got %v, %q, %v; want false, global", v, src, err)
@@ -55,13 +55,13 @@ func TestAutoMoveToDoneGlobalFalseAppliesWhenProjectIsSilent(t *testing.T) {
 
 func TestAutoMoveToDoneProjectWinsOverGlobal(t *testing.T) {
 	dir := automoveEnv(t)
-	writeGlobal(t, dir, "auto_move_forward = false\n")
+	writeGlobal(t, dir, "auto_move_to_done = false\n")
 	v, src, err := ResolveAutoMoveToDone(projectConfig(t, "auto_move_to_done = true\n"))
 	if err != nil || !v || src != AutoMoveToDoneProject {
 		t.Fatalf("got %v, %q, %v; want true, project", v, src, err)
 	}
 	dir = automoveEnv(t)
-	writeGlobal(t, dir, "auto_move_forward = true\n")
+	writeGlobal(t, dir, "auto_move_to_done = true\n")
 	v, src, err = ResolveAutoMoveToDone(projectConfig(t, "auto_move_to_done = false\n"))
 	if err != nil || v || src != AutoMoveToDoneProject {
 		t.Fatalf("got %v, %q, %v; want false, project", v, src, err)
@@ -81,7 +81,7 @@ func TestAutoMoveToDoneSourceIsProjectGlobalOrDefault(t *testing.T) {
 
 func TestAutoMoveToDoneNonBooleanInGlobalConfigIsAnError(t *testing.T) {
 	dir := automoveEnv(t)
-	path := writeGlobal(t, dir, "auto_move_forward = \"no\"\n")
+	path := writeGlobal(t, dir, "auto_move_to_done = \"no\"\n")
 	_, _, err := ResolveAutoMoveToDone(projectConfig(t, ""))
 	if err == nil || !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), "no") {
 		t.Fatalf("err = %v, want it to name the file and the value", err)
@@ -95,7 +95,7 @@ func TestAutoMoveToDoneNonBooleanInGlobalConfigIsAnError(t *testing.T) {
 
 func TestInvalidThemeInGlobalConfigIsStillIgnored(t *testing.T) {
 	dir := automoveEnv(t)
-	writeGlobal(t, dir, "theme = 42\nauto_move_forward = false\nshow_parents = \"x\"\n")
+	writeGlobal(t, dir, "theme = 42\nauto_move_to_done = false\nshow_parents = \"x\"\n")
 	v, src, err := ResolveAutoMoveToDone(projectConfig(t, ""))
 	if err != nil || v || src != AutoMoveToDoneGlobal {
 		t.Fatalf("got %v, %q, %v; want false, global", v, src, err)

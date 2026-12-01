@@ -97,7 +97,7 @@ func TestE2EStoryStaysAfterAllTasksAreDoneWithProjectAutoMoveToDoneFalse(t *test
 
 func TestE2EGlobalAutoMoveToDoneFalseStopsTheAdvanceWhenTheProjectIsSilent(t *testing.T) {
 	e := newEnv(t)
-	setGlobalAutoMoveToDone(t, "auto_move_forward = false")
+	setGlobalAutoMoveToDone(t, "auto_move_to_done = false")
 	storyWithTask(e)
 	if d := derivedOf(t, e.jsonOf("move", "KB-2", "review")); len(d) != 0 {
 		t.Fatalf("derived = %v, want empty", d)
