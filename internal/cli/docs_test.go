@@ -310,9 +310,9 @@ func TestHelpTextsDoNotMentionLabels(t *testing.T) {
 	walk(root)
 }
 
-// The guide tells agents that with auto_move_forward off parents are
+// The guide tells agents that with auto-move-to-done off parents are
 // realigned with kb sync, and lists kb config and kb sync.
-func TestGuideMentionsAutoMoveForwardAndSync(t *testing.T) {
+func TestGuideMentionsAutoMoveToDoneAndSync(t *testing.T) {
 	e := newEnv(t)
 	out := e.ok("guide")
 	for _, want := range []string{"auto_move_forward", "kb sync", "kb config", "--dry-run"} {
@@ -323,7 +323,7 @@ func TestGuideMentionsAutoMoveForwardAndSync(t *testing.T) {
 }
 
 // The README documents the key, both files, the precedence and the commands.
-func TestReadmeDocumentsAutoMoveForward(t *testing.T) {
+func TestReadmeDocumentsAutoMoveToDone(t *testing.T) {
 	raw, err := os.ReadFile("../../README.md")
 	if err != nil {
 		t.Fatal(err)

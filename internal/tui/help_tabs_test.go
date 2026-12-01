@@ -505,7 +505,7 @@ func TestHelpFormTabGoldenAt160By48(t *testing.T) {
 	golden(t, "help_form_160x48", screen(m))
 }
 
-func TestHelpBoardTabSaysParentsAdvanceOnlyWithAutoMoveForward(t *testing.T) {
+func TestHelpBoardTabSaysParentsAdvanceOnlyWithAutoMoveToDone(t *testing.T) {
 	found := false
 	for _, h := range viewKeys[viewBoard] {
 		if strings.Contains(h.help, "auto_move_forward") {
@@ -513,6 +513,6 @@ func TestHelpBoardTabSaysParentsAdvanceOnlyWithAutoMoveForward(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Error("the board help does not mention auto_move_forward")
+		t.Error("the board help does not mention the auto-move option")
 	}
 }

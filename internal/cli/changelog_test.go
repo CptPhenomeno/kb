@@ -61,7 +61,7 @@ func TestChangelog130SectionHasNoSpecCodes(t *testing.T) {
 	}
 }
 
-func TestChangelog140SectionListsAutoMoveForwardConfigAndSync(t *testing.T) {
+func TestChangelog140SectionListsAutoMoveToDoneConfigAndSync(t *testing.T) {
 	sec := changelogSection(t, "v1.4.0")
 	if !strings.HasPrefix(sec, "## [1.4.0] - ") {
 		t.Fatalf("no [1.4.0] section; got %q", sec)

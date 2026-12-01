@@ -43,7 +43,7 @@ func (c *cli) configShow() error {
 	default:
 		return err
 	}
-	v, src, err := store.ResolveAutoMoveForward(cfg)
+	v, src, err := store.ResolveAutoMoveToDone(cfg)
 	if err != nil {
 		return err
 	}
@@ -112,7 +112,7 @@ func (c *cli) configSetCmd() *cobra.Command {
 				return &usageError{msg: fmt.Sprintf("invalid value %q for %s: use true or false", a[1], a[0]), usage: cmd.UseLine()}
 			}
 			if global {
-				if err := store.SetUserAutoMoveForward(value); err != nil {
+				if err := store.SetUserAutoMoveToDone(value); err != nil {
 					return err
 				}
 			} else {
@@ -142,7 +142,7 @@ func (c *cli) configUnsetCmd() *cobra.Command {
 				return err
 			}
 			if global {
-				if err := store.UnsetUserAutoMoveForward(); err != nil {
+				if err := store.UnsetUserAutoMoveToDone(); err != nil {
 					return err
 				}
 			} else {

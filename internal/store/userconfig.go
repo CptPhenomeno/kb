@@ -20,9 +20,9 @@ type UserPrefs struct {
 	CommandBar   string `toml:"command_bar,omitempty"`   // "compact" or "full"
 	BoardCounter string `toml:"board_counter,omitempty"` // "cards" or "points"
 
-	// AutoMoveForward is the default for boards that do not set it; nil
-	// means not set. Read and validated by ResolveAutoMoveForward.
-	AutoMoveForward *bool `toml:"auto_move_forward,omitempty"`
+	// AutoMoveToDone is the default for boards that do not set it; nil
+	// means not set. Read and validated by ResolveAutoMoveToDone.
+	AutoMoveToDone *bool `toml:"auto_move_forward,omitempty"`
 }
 
 // Counter is the lane counter mode: "points", or "cards" for a missing or
@@ -50,17 +50,17 @@ func LoadUserPrefs() UserPrefs {
 	if err != nil {
 		return p
 	}
-	// auto_move_forward is read loosely so that a non-boolean value does not
+	// The option is read loosely so that a non-boolean value does not
 	// make the decoder drop the other preferences; a bad value reads as unset
-	// (ResolveAutoMoveForward reports it).
+	// (ResolveAutoMoveToDone reports it).
 	raw := struct {
 		UserPrefs
-		AutoMoveForward any `toml:"auto_move_forward"`
+		AutoMoveToDone any `toml:"auto_move_forward"`
 	}{}
 	_, _ = toml.DecodeFile(path, &raw)
 	p = raw.UserPrefs
-	if b, ok := raw.AutoMoveForward.(bool); ok {
-		p.AutoMoveForward = &b
+	if b, ok := raw.AutoMoveToDone.(bool); ok {
+		p.AutoMoveToDone = &b
 	}
 	return p
 }

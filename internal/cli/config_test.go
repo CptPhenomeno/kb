@@ -36,7 +36,7 @@ func TestE2EConfigPrintsValueAndSourceForEachLevel(t *testing.T) {
 	if got := e.ok("config"); got != "auto_move_forward = true (default)\n" {
 		t.Fatalf("default: %q", got)
 	}
-	setGlobalAutoMoveForward(t, "auto_move_forward = false")
+	setGlobalAutoMoveToDone(t, "auto_move_forward = false")
 	if got := e.ok("config"); got != "auto_move_forward = false (global)\n" {
 		t.Fatalf("global: %q", got)
 	}
@@ -83,7 +83,7 @@ func TestE2EConfigSetGlobalWritesTheGlobalFile(t *testing.T) {
 
 func TestE2EConfigUnsetLetsTheNextLevelDecide(t *testing.T) {
 	e := newEnv(t)
-	setGlobalAutoMoveForward(t, "auto_move_forward = false")
+	setGlobalAutoMoveToDone(t, "auto_move_forward = false")
 	e.ok("config", "set", "auto_move_forward", "true")
 	e.ok("config", "unset", "auto_move_forward")
 	if got := e.ok("config"); got != "auto_move_forward = false (global)\n" {

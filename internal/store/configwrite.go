@@ -100,34 +100,34 @@ func writeFilePreservingMode(path, content string) error {
 	return os.WriteFile(path, []byte(content), mode)
 }
 
-// SetUserAutoMoveForward sets auto_move_forward in the user config, keeping
+// SetUserAutoMoveToDone sets the option in the user config, keeping
 // the other preferences and creating the file and its directory if missing.
 // The file is not rewritten when it already holds that value.
-func SetUserAutoMoveForward(value bool) error {
+func SetUserAutoMoveToDone(value bool) error {
 	p := LoadUserPrefs()
-	if p.AutoMoveForward != nil && *p.AutoMoveForward == value {
+	if p.AutoMoveToDone != nil && *p.AutoMoveToDone == value {
 		return nil
 	}
-	p.AutoMoveForward = &value
+	p.AutoMoveToDone = &value
 	return SaveUserPrefs(p)
 }
 
-// UnsetUserAutoMoveForward removes auto_move_forward from the user config,
+// UnsetUserAutoMoveToDone removes the option from the user config,
 // keeping the other preferences. The file is not touched when the key is
 // absent.
-func UnsetUserAutoMoveForward() error {
+func UnsetUserAutoMoveToDone() error {
 	p := LoadUserPrefs()
 	// An invalid value reads as unset in the prefs but is still in the file.
-	if _, present := userAutoMoveForwardRaw(); !present {
+	if _, present := userAutoMoveToDoneRaw(); !present {
 		return nil
 	}
-	p.AutoMoveForward = nil
+	p.AutoMoveToDone = nil
 	return SaveUserPrefs(p)
 }
 
-// userAutoMoveForwardRaw returns the auto_move_forward value in the user
+// userAutoMoveToDoneRaw returns the the option value in the user
 // config whatever its type, and whether the key is there.
-func userAutoMoveForwardRaw() (any, bool) {
+func userAutoMoveToDoneRaw() (any, bool) {
 	path, err := userConfigPath()
 	if err != nil {
 		return nil, false

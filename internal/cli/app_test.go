@@ -209,7 +209,7 @@ func TestSessionServiceHasManualDoneWhenProjectAutoMoveToDoneIsFalse(t *testing.
 	}
 }
 
-func TestSessionPicksUpAChangedAutoMoveForwardOnTheNextCommand(t *testing.T) {
+func TestSessionPicksUpAChangedAutoMoveToDoneOnTheNextCommand(t *testing.T) {
 	e := newEnv(t)
 	global := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "kb", "config.toml")
 	if err := os.MkdirAll(filepath.Dir(global), 0o755); err != nil {

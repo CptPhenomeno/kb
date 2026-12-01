@@ -142,14 +142,14 @@ func TestUnsetAutoMoveToDoneMissingDoesNotRewrite(t *testing.T) {
 
 func TestGlobalSetCreatesFileAndDirectory(t *testing.T) {
 	dir := automoveEnv(t)
-	if err := SetUserAutoMoveForward(false); err != nil {
+	if err := SetUserAutoMoveToDone(false); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "kb", "config.toml")
 	if _, err := os.Stat(path); err != nil {
 		t.Fatal(err)
 	}
-	v, ok, err := loadUserAutoMoveForward()
+	v, ok, err := loadUserAutoMoveToDone()
 	if err != nil || !ok || v {
 		t.Fatalf("v=%v ok=%v err=%v", v, ok, err)
 	}
@@ -158,7 +158,7 @@ func TestGlobalSetCreatesFileAndDirectory(t *testing.T) {
 func TestGlobalSetKeepsOtherPreferences(t *testing.T) {
 	dir := automoveEnv(t)
 	writeGlobal(t, dir, "theme = \"nord\"\nshow_parents = false\nboard_sort = \"manual\"\ncommand_bar = \"full\"\nboard_counter = \"points\"\n")
-	if err := SetUserAutoMoveForward(true); err != nil {
+	if err := SetUserAutoMoveToDone(true); err != nil {
 		t.Fatal(err)
 	}
 	p := LoadUserPrefs()
@@ -166,25 +166,25 @@ func TestGlobalSetKeepsOtherPreferences(t *testing.T) {
 		p.CommandBar != "full" || p.BoardCounter != "points" {
 		t.Fatalf("prefs lost: %+v", p)
 	}
-	if v, ok, err := loadUserAutoMoveForward(); err != nil || !ok || !v {
+	if v, ok, err := loadUserAutoMoveToDone(); err != nil || !ok || !v {
 		t.Fatalf("v=%v ok=%v err=%v", v, ok, err)
 	}
-	// Other preference savers keep auto_move_forward too.
+	// Other preference savers keep the auto-move-to-done option too.
 	if err := SaveUserTheme("dracula"); err != nil {
 		t.Fatal(err)
 	}
-	if v, ok, _ := loadUserAutoMoveForward(); !ok || !v {
-		t.Fatal("SaveUserTheme dropped auto_move_forward")
+	if v, ok, _ := loadUserAutoMoveToDone(); !ok || !v {
+		t.Fatal("SaveUserTheme dropped the auto-move-to-done option")
 	}
 }
 
-func TestGlobalUnsetRemovesOnlyAutoMoveForward(t *testing.T) {
+func TestGlobalUnsetRemovesOnlyAutoMoveToDone(t *testing.T) {
 	dir := automoveEnv(t)
 	path := writeGlobal(t, dir, "theme = \"nord\"\nauto_move_forward = false\n")
-	if err := UnsetUserAutoMoveForward(); err != nil {
+	if err := UnsetUserAutoMoveToDone(); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, _ := loadUserAutoMoveForward(); ok {
+	if _, ok, _ := loadUserAutoMoveToDone(); ok {
 		t.Fatal("key still present")
 	}
 	if p := LoadUserPrefs(); p.Theme != "nord" {
@@ -193,41 +193,41 @@ func TestGlobalUnsetRemovesOnlyAutoMoveForward(t *testing.T) {
 	// Unsetting an absent key leaves the file alone.
 	old := pastMtime(t, path)
 	body := readFileString(t, path)
-	if err := UnsetUserAutoMoveForward(); err != nil {
+	if err := UnsetUserAutoMoveToDone(); err != nil {
 		t.Fatal(err)
 	}
 	assertUntouched(t, path, body, old)
 }
 
-func TestGlobalSetAndUnsetRepairInvalidAutoMoveForward(t *testing.T) {
+func TestGlobalSetAndUnsetRepairInvalidAutoMoveToDone(t *testing.T) {
 	dir := automoveEnv(t)
 	body := "theme = \"nord\"\nboard_counter = \"points\"\nauto_move_forward = \"no\"\n"
 	path := writeGlobal(t, dir, body)
 
-	if p := LoadUserPrefs(); p.Theme != "nord" || p.BoardCounter != "points" || p.AutoMoveForward != nil {
+	if p := LoadUserPrefs(); p.Theme != "nord" || p.BoardCounter != "points" || p.AutoMoveToDone != nil {
 		t.Fatalf("LoadUserPrefs on invalid key: %+v", p)
 	}
-	if _, _, err := ResolveAutoMoveForward(DefaultConfig()); err == nil {
-		t.Fatal("ResolveAutoMoveForward must still report the invalid value")
+	if _, _, err := ResolveAutoMoveToDone(DefaultConfig()); err == nil {
+		t.Fatal("ResolveAutoMoveToDone must still report the invalid value")
 	}
 
-	if err := SetUserAutoMoveForward(true); err != nil {
+	if err := SetUserAutoMoveToDone(true); err != nil {
 		t.Fatal(err)
 	}
 	p := LoadUserPrefs()
-	if p.Theme != "nord" || p.BoardCounter != "points" || p.AutoMoveForward == nil || !*p.AutoMoveForward {
+	if p.Theme != "nord" || p.BoardCounter != "points" || p.AutoMoveToDone == nil || !*p.AutoMoveToDone {
 		t.Fatalf("after set: %+v", p)
 	}
 
 	writeFile(t, path, body)
-	if err := UnsetUserAutoMoveForward(); err != nil {
+	if err := UnsetUserAutoMoveToDone(); err != nil {
 		t.Fatal(err)
 	}
 	p = LoadUserPrefs()
-	if p.Theme != "nord" || p.BoardCounter != "points" || p.AutoMoveForward != nil {
+	if p.Theme != "nord" || p.BoardCounter != "points" || p.AutoMoveToDone != nil {
 		t.Fatalf("after unset: %+v", p)
 	}
-	if _, ok, err := loadUserAutoMoveForward(); err != nil || ok {
+	if _, ok, err := loadUserAutoMoveToDone(); err != nil || ok {
 		t.Fatalf("key still present: ok=%v err=%v", ok, err)
 	}
 }
