@@ -5,8 +5,8 @@
 Board view                                                                      
                                                                                 
   ← → ↑ ↓       move between columns and cards                                  
-  shift ← →     move to the previous or next column (parents advance on their   
-                own only if auto_move_forward is on)                            
+  shift ← →     move to the previous or next column (parents enter done on their
+                own only if auto_move_to_done is on)                            
   shift ↑ ↓     reorder the card in its column, starting from the order shown   
                 (switches to manual order)                                      
   s             sort the columns by date, ID or story points, ascending or      

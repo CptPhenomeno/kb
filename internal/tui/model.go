@@ -726,7 +726,7 @@ const (
 var viewKeys = map[viewKind][]keyHint{
 	viewBoard: {
 		{"← → ↑ ↓", "navigate", "move between columns and cards", false},
-		{"shift ← →", "move", "move to the previous or next column (parents advance on their own only if auto_move_forward is on)", false},
+		{"shift ← →", "move", "move to the previous or next column (parents enter done on their own only if auto_move_to_done is on)", false},
 		{"shift ↑ ↓", "reorder", "reorder the card in its column, starting from the order shown (switches to manual order)", false},
 		{"s", "sort", "sort the columns by date, ID or story points, ascending or descending (saved for your user)", false},
 		{"enter", "details", "open the detail popup", false},

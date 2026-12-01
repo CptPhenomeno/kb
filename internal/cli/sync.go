@@ -14,8 +14,8 @@ func (c *cli) syncCmd() *cobra.Command {
 		Use:   "sync [id|ref] [--dry-run]",
 		Short: "Realign parents with their children, advancing and regressing them",
 		Long: "Move every parent to the status its children indicate, applying both advance and\n" +
-			"regression as if auto_move_forward were on; it works whatever the option says, so it\n" +
-			"is the explicit way to advance parents when the option is off. Without an argument the\n" +
+			"regression as if auto_move_to_done were on; it works whatever the option says, so it\n" +
+			"is the explicit way to take parents to done when the option is off. Without an argument the\n" +
 			"whole board is realigned; with an id or ref only the subtree of that item and then its\n" +
 			"ancestors are. Parents are evaluated deepest first and stop where their requirements\n" +
 			"block them. All moves are written in one transaction; with --dry-run they are only\n" +

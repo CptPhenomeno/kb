@@ -100,9 +100,10 @@ Every `kb tag` command takes `--json` and `-q`. `--label` and the `labels`
 field of a plan still work as deprecated aliases of `--tag` and `tags`.
 
 A parent moves with its children: it advances when they start or finish and
-goes back when one of them regresses. With `auto_move_forward = false` (see
-[Configuration](#configuration)) parents no longer advance on their own, while
-regression stays automatic; `kb sync` realigns them on demand:
+goes back when one of them regresses. With `auto_move_to_done = false` (see
+[Configuration](#configuration)) parents still follow their children
+up to review but never enter done on their own, while regression stays
+automatic; `kb sync` takes them to done on demand:
 
 ```sh
 kb sync --dry-run                        # print the moves without applying them
@@ -163,31 +164,50 @@ type the filters by hand; quote a value with spaces, as in `tag:"a b"`.
 
 | Where | What |
 | ----- | ---- |
-| `.kanban/config.toml` | `prefix`, `claim_ttl` (default `15m`), the project's default `theme` and `auto_move_forward`; versioned with the project. |
-| `$XDG_CONFIG_HOME/kb/config.toml` | Your own preferences, saved by the TUI: `theme`, `show_parents`, `board_sort`, `board_counter` (`cards` or `points`, switched with `#`), `command_bar` (`compact` or `full`, chosen from the palette; the default is compact). `auto_move_forward` is not saved by the TUI: set it with `kb config set auto_move_forward true\|false --global`. |
+| `.kanban/config.toml` | `prefix`, `claim_ttl` (default `15m`), the project's default `theme` and `auto_move_to_done`; versioned with the project. |
+| `$XDG_CONFIG_HOME/kb/config.toml` | Your own preferences, saved by the TUI: `theme`, `show_parents`, `board_sort`, `board_counter` (`cards` or `points`, switched with `#`), `command_bar` (`compact` or `full`, chosen from the palette; the default is compact). `auto_move_to_done` is not saved by the TUI: set it with `kb config set auto_move_to_done true\|false --global`. |
 | `KB_ACTOR` | Who you are; defaults to `@<git user>`. Names starting with `@` are people, any other name is an agent. |
 | `KB_THEME` | Theme for this run, over the saved one. The default is `kb-neon-rain`. Dark: `kb-neon-rain`, `kb-synth-sunset`, `tokyo-night`, `catppuccin-mocha`, `gruvbox-dark`, `dracula`, `nord`, `solarized-dark`, `rose-pine`. Light: `kb-chrome-haze`, `kb-holo-dawn`, `catppuccin-latte`, `gruvbox-light`, `solarized-light`, `tokyo-night-day`, `dracula-alucard`, `rose-pine-dawn`, `nord-light`. |
 | `KB_DIR` | Use the board in this directory instead of looking for the project root. |
 
-### auto_move_forward
+### auto_move_to_done
 
-`auto_move_forward` (default `true`) decides whether a parent advances on its
-own when its children move forward. Only the advance is switchable: a parent
-whose child goes back still regresses, and `kb import`, like every other
-command, obeys the option; `kb claim` and `kb release` are unchanged. The
-project file wins over the user file, which wins over the default. `kb config`
-shows the effective value and where it comes from (`project`, `global` or
-`default`); `set` and `unset` change one file and keep its comments:
+`auto_move_to_done` (default `true`) decides whether a parent enters `done` on
+its own when its children finish. With `false` parents still follow their
+children up to `review`: the most advanced status they can reach alone is
+`review`, so moving the last child to `done` leaves the story in `review`, and
+no trigger takes a parent to `done` by itself, `kb import` included. A parent
+goes to `done` by hand or with `kb sync`. Regression stays automatic, and
+`kb claim` and `kb release` are unchanged. The project file wins over the user
+file, which wins over the default. `kb config` shows the effective value and
+where it comes from (`project`, `global` or `default`); `set` and `unset`
+change one file and keep its comments:
 
 ```sh
-kb config                                # auto_move_forward = true (default)
-kb config set auto_move_forward false    # in .kanban/config.toml
-kb config set auto_move_forward true --global   # in your user config
-kb config unset auto_move_forward        # back to the next level (add --global for your file)
+kb config                                # auto_move_to_done = true (default)
+kb config set auto_move_to_done false    # in .kanban/config.toml
+kb config set auto_move_to_done true --global   # in your user config
+kb config unset auto_move_to_done        # back to the next level (add --global for your file)
 ```
 
-Without a board only `--global` works. With the option off, advance the
-parents with `kb sync`.
+Without a board only `--global` works. With the option off, take the parents
+to done with `kb sync`.
+
+#### Migrating from `auto_move_forward`
+
+Version 1.4.0 had `auto_move_forward`, which stopped every advance of the
+parents. It is replaced by `auto_move_to_done` and is no longer read: if it is
+still in `.kanban/config.toml` or in your user config, every command fails
+with exit 1:
+
+```
+<file>: auto_move_forward was replaced by auto_move_to_done (parents now stop before done, not before any advance): rename the key
+```
+
+One command repairs it: `kb config set auto_move_to_done <true|false>` (or
+`unset`; add `--global` for your user config) writes the new key and removes
+the old line from the same file. Pick the value you want, since the old
+`false` blocked more than the new one does.
 
 ## Development
 
