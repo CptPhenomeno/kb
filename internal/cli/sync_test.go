@@ -6,22 +6,25 @@ import (
 	"testing"
 )
 
-// unsyncedBoard returns a board where the story KB-1 lags behind its task KB-2.
+// unsyncedBoard returns a board where the story KB-1 waits in review for its
+// done task KB-2: with auto_move_to_done = false only kb sync takes it to done.
 func unsyncedBoard(t *testing.T) *env {
 	t.Helper()
 	e := newEnv(t)
 	setProjectAutoMoveToDone(t, e, "auto_move_to_done = false")
 	storyWithTask(e)
 	e.ok("move", "KB-2", "doing")
+	e.ok("move", "KB-2", "review")
+	e.ok("move", "KB-2", "done")
 	return e
 }
 
 func TestE2ESyncPrintsOneLinePerMove(t *testing.T) {
 	e := unsyncedBoard(t)
-	if got := e.ok("sync"); got != "KB-1 backlog → doing\n" {
+	if got := e.ok("sync"); got != "KB-1 review → done\n" {
 		t.Fatalf("sync = %q", got)
 	}
-	if got := e.jsonOf("show", "KB-1")["status"]; got != "doing" {
+	if got := e.jsonOf("show", "KB-1")["status"]; got != "done" {
 		t.Fatalf("story status = %v", got)
 	}
 }
@@ -29,7 +32,7 @@ func TestE2ESyncPrintsOneLinePerMove(t *testing.T) {
 func TestE2ESyncAcceptsARefAndScopesToIt(t *testing.T) {
 	e := unsyncedBoard(t)
 	e.ok("edit", "KB-2", "--ref", "validate")
-	if got := e.ok("sync", "validate"); got != "KB-1 backlog → doing\n" {
+	if got := e.ok("sync", "validate"); got != "KB-1 review → done\n" {
 		t.Fatalf("sync by ref = %q", got)
 	}
 }
@@ -53,7 +56,7 @@ func TestE2ESyncJSONHasDryRunAndMoves(t *testing.T) {
 		t.Fatalf("moves = %#v", v["moves"])
 	}
 	m := moves[0].(map[string]any)
-	if m["id"] != "KB-1" || m["from"] != "backlog" || m["to"] != "doing" {
+	if m["id"] != "KB-1" || m["from"] != "review" || m["to"] != "done" {
 		t.Fatalf("move = %#v", m)
 	}
 }
@@ -73,16 +76,16 @@ func TestE2ESyncJSONMovesIsAnEmptyArrayWhenNothingMoves(t *testing.T) {
 
 func TestE2ESyncDryRunLeavesTheBoardUnchanged(t *testing.T) {
 	e := unsyncedBoard(t)
-	if got := e.ok("sync", "--dry-run"); got != "KB-1 backlog → doing\n" {
+	if got := e.ok("sync", "--dry-run"); got != "KB-1 review → done\n" {
 		t.Fatalf("dry run = %q", got)
 	}
-	if got := e.jsonOf("show", "KB-1")["status"]; got != "backlog" {
+	if got := e.jsonOf("show", "KB-1")["status"]; got != "review" {
 		t.Fatalf("story status = %v, dry run must not write", got)
 	}
 	if v := e.jsonOf("sync", "--dry-run"); v["dry_run"] != true {
 		t.Fatalf("json = %#v", v)
 	}
-	if got := e.ok("sync"); got != "KB-1 backlog → doing\n" {
+	if got := e.ok("sync"); got != "KB-1 review → done\n" {
 		t.Fatalf("real sync after dry run = %q", got)
 	}
 }

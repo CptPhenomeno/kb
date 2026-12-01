@@ -42,16 +42,16 @@ func derivedOf(t *testing.T, v map[string]any) []any {
 	return d
 }
 
-func TestE2EMoveJSONHasEmptyDerivedWhenAutoMoveToDoneIsOff(t *testing.T) {
+func TestE2EMoveJSONListsTheAdvanceToDoingWhenAutoMoveToDoneIsOff(t *testing.T) {
 	e := newEnv(t)
 	setProjectAutoMoveToDone(t, e, "auto_move_to_done = false")
 	storyWithTask(e)
 	moved := e.jsonOf("move", "KB-2", "doing")
-	if d := derivedOf(t, moved); len(d) != 0 {
-		t.Fatalf("derived = %v, want empty", d)
+	if d := derivedOf(t, moved); len(d) != 1 {
+		t.Fatalf("derived = %v, want the story advance to doing", d)
 	}
-	if got := e.jsonOf("show", "KB-1")["status"]; got == "doing" {
-		t.Fatalf("story status = %v, must not advance", got)
+	if got := e.jsonOf("show", "KB-1")["status"]; got != "doing" {
+		t.Fatalf("story status = %v, want doing", got)
 	}
 }
 
@@ -77,7 +77,7 @@ func TestE2EMoveJSONListsTheRegressionWhenAutoMoveToDoneIsOff(t *testing.T) {
 	}
 }
 
-func TestE2EStoryStaysAfterAllTasksAreDoneWithProjectAutoMoveToDoneFalse(t *testing.T) {
+func TestE2EStoryStopsInReviewAfterAllTasksAreDoneWithProjectAutoMoveToDoneFalse(t *testing.T) {
 	e := newEnv(t)
 	setProjectAutoMoveToDone(t, e, "auto_move_to_done = false")
 	e.ok("add", "story", "Login", "--status", "doing")
@@ -85,25 +85,26 @@ func TestE2EStoryStaysAfterAllTasksAreDoneWithProjectAutoMoveToDoneFalse(t *test
 	e.ok("add", "task", "B", "--parent", "KB-1", "--status", "todo")
 	for _, id := range []string{"KB-2", "KB-3"} {
 		for _, st := range []string{"doing", "review", "done"} {
-			if d := derivedOf(t, e.jsonOf("move", id, st)); len(d) != 0 {
-				t.Fatalf("move %s %s: derived = %v, want empty", id, st, d)
-			}
+			e.jsonOf("move", id, st)
 		}
 	}
-	if got := e.jsonOf("show", "KB-1")["status"]; got != "doing" {
-		t.Fatalf("story status = %v, want doing", got)
+	if got := e.jsonOf("show", "KB-1")["status"]; got != "review" {
+		t.Fatalf("story status = %v, want review", got)
 	}
 }
 
-func TestE2EGlobalAutoMoveToDoneFalseStopsTheAdvanceWhenTheProjectIsSilent(t *testing.T) {
+func TestE2EGlobalAutoMoveToDoneFalseCapsTheAdvanceAtReviewWhenTheProjectIsSilent(t *testing.T) {
 	e := newEnv(t)
 	setGlobalAutoMoveToDone(t, "auto_move_to_done = false")
 	storyWithTask(e)
-	if d := derivedOf(t, e.jsonOf("move", "KB-2", "review")); len(d) != 0 {
-		t.Fatalf("derived = %v, want empty", d)
+	e.jsonOf("move", "KB-2", "doing")
+	e.jsonOf("move", "KB-2", "review")
+	if got := e.jsonOf("show", "KB-1")["status"]; got != "review" {
+		t.Fatalf("story status = %v, want review", got)
 	}
-	if got := e.jsonOf("show", "KB-1")["status"]; got == "review" {
-		t.Fatalf("story status = %v, must not advance", got)
+	e.jsonOf("move", "KB-2", "done")
+	if got := e.jsonOf("show", "KB-1")["status"]; got != "review" {
+		t.Fatalf("story status = %v, must not reach done", got)
 	}
 }
 

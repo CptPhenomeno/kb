@@ -26,6 +26,7 @@ func (h *harness) scopedBoard() (epic, story, task, sibling *core.Item) {
 	h.add("@dev", core.TypeSubtask, "st", task.ID, withStatus(core.StatusDoing))
 	sibling = h.add("@dev", core.TypeStory, "other", epic.ID, withStatus(core.StatusTodo))
 	h.add("@dev", core.TypeTask, "ot", sibling.ID, withStatus(core.StatusDoing))
+	h.resetParents()
 	return
 }
 

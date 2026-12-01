@@ -54,9 +54,9 @@ type Service struct {
 	Now      func() time.Time
 	Prefix   string
 	ClaimTTL time.Duration
-	// ManualDone is true when auto_move_to_done is false: propagation then only
-	// regresses parents and never advances them. Its zero value keeps the
-	// automatic advance.
+	// ManualDone is true when auto_move_to_done is false: propagation
+	// advances parents only up to review and never to done; regression is
+	// unchanged. Its zero value lets propagation reach done.
 	ManualDone bool
 }
 
@@ -103,7 +103,7 @@ func (s *Service) write(ctx context.Context, actor string, fn func(*op) error) e
 }
 
 // Sync realigns parents with their children, deepest first, applying both
-// advance and regress whatever ManualDone says (SPEC.md AUTO-4). With an
+// advance (up to done) and regress whatever ManualDone says (SPEC.md AUTO-4). With an
 // empty id the whole board is realigned; with an id only the subtree of id
 // and then its ancestors are, and an unknown id is ErrNotFound. All moves
 // are written in one transaction as derived moved events by actor. With
@@ -955,7 +955,7 @@ func (o *op) propagate(id string) ([]DerivedMove, error) {
 	if err != nil {
 		return nil, err
 	}
-	moves := PropagateWith(snap, id, !o.s.ManualDone)
+	moves := PropagateWith(snap, id, o.cap())
 	return moves, o.applyDerived(moves)
 }
 
@@ -989,4 +989,13 @@ func setList(changes map[string]any, name string, field *[]string, value *[]stri
 		changes[name] = []any{*field, *value}
 		*field = slices.Clone(*value)
 	}
+}
+
+// cap is the highest status propagation may take a parent to: review when
+// auto_move_to_done is false, done otherwise.
+func (o *op) cap() Status {
+	if o.s.ManualDone {
+		return StatusReview
+	}
+	return StatusDone
 }

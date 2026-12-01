@@ -27,6 +27,7 @@ func (h *harness) misaligned() (story, a, b *core.Item) {
 	story = h.add("@dev", core.TypeStory, "s", "", withStatus(core.StatusTodo))
 	a = h.add("@dev", core.TypeTask, "a", story.ID, withStatus(core.StatusDone))
 	b = h.add("@dev", core.TypeTask, "b", story.ID, withStatus(core.StatusDone))
+	h.forceStatus(story.ID, core.StatusTodo)
 	return
 }
 
@@ -61,6 +62,7 @@ func TestSyncEvaluatesChildrenBeforeParents(t *testing.T) {
 	story := h.add("@dev", core.TypeStory, "s", epic.ID, withStatus(core.StatusTodo))
 	task := h.add("@dev", core.TypeTask, "t", story.ID, withStatus(core.StatusTodo))
 	h.add("@dev", core.TypeSubtask, "st", task.ID, withStatus(core.StatusDoing))
+	h.resetParents()
 	moves := h.sync("@dev", false)
 	var got []string
 	for _, m := range moves {
@@ -86,6 +88,7 @@ func TestSyncOrdersItemsOfTheSameDepthByID(t *testing.T) {
 		h.add("@dev", core.TypeTask, "t", s.ID, withStatus(core.StatusDoing))
 		stories = append(stories, s)
 	}
+	h.resetParents()
 	moves := h.sync("@dev", false)
 	if len(moves) != len(stories) {
 		t.Fatalf("moves = %v", moves)
@@ -104,6 +107,7 @@ func TestSyncMovesEachItemAtMostOnce(t *testing.T) {
 	story := h.add("@dev", core.TypeStory, "s", epic.ID, withStatus(core.StatusTodo))
 	h.add("@dev", core.TypeTask, "a", story.ID, withStatus(core.StatusDoing))
 	h.add("@dev", core.TypeTask, "b", story.ID, withStatus(core.StatusDoing))
+	h.resetParents()
 	seen := map[string]bool{}
 	for _, m := range h.sync("@dev", false) {
 		if seen[m.ID] {
@@ -121,6 +125,7 @@ func TestSyncStopsParentWhereRequirementsBlock(t *testing.T) {
 	h.manual()
 	story := h.add("@dev", core.TypeStory, "s", "", withStatus(core.StatusTodo), withCriteria("unchecked"))
 	h.add("@dev", core.TypeTask, "t", story.ID, withStatus(core.StatusDone))
+	h.resetParents()
 	moves := h.sync("@dev", false)
 	if len(moves) != 1 || moves[0].To != core.StatusReview {
 		t.Fatalf("moves = %v, want story to stop at review", moves)
@@ -175,18 +180,26 @@ func TestSyncRollsBackEveryMoveWhenOneWriteFails(t *testing.T) {
 		h.add("@dev", core.TypeTask, "t", s.ID, withStatus(core.StatusDoing))
 		ids = append(ids, s.ID)
 	}
+	h.resetParents()
+	moved := func(id string) (n int) {
+		for _, ev := range h.history(id) {
+			if ev.Kind == core.EventMoved {
+				n++
+			}
+		}
+		return n
+	}
+	before := []int{moved(ids[0]), moved(ids[1])}
 	boom := errors.New("boom")
 	svc := *h.svc
 	svc.Store = &failingStore{Store: h.svc.Store, failOn: 2, err: boom}
 	if _, err := svc.Sync(ctx, "@dev", "", false); !errors.Is(err, boom) {
 		t.Fatalf("err = %v, want boom", err)
 	}
-	for _, id := range ids {
+	for i, id := range ids {
 		assertStatus(t, h, id, core.StatusTodo)
-		for _, ev := range h.history(id) {
-			if ev.Kind == core.EventMoved {
-				t.Fatalf("%s kept a moved event", id)
-			}
+		if moved(id) != before[i] {
+			t.Fatalf("%s kept a moved event", id)
 		}
 	}
 }
@@ -230,6 +243,21 @@ func mustBoard(t *testing.T, h *harness) *core.Snapshot {
 	return s
 }
 
+// resetParents puts every item with children back in todo, the way a board
+// looks when its parents were left behind (for instance before the cap).
+func (h *harness) resetParents() {
+	h.t.Helper()
+	snap, err := h.svc.Board(ctx)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	for _, it := range snap.Items() {
+		if len(snap.Children(it.ID)) > 0 {
+			h.forceStatus(it.ID, core.StatusTodo)
+		}
+	}
+}
+
 // forceStatus rewrites an item's status behind the rules' back.
 func (h *harness) forceStatus(id string, to core.Status) {
 	h.t.Helper()
@@ -270,4 +298,17 @@ func (t *failingTx) AppendEvent(e *core.Event) error {
 		return t.err
 	}
 	return t.Tx.AppendEvent(e)
+}
+
+func TestSyncTakesParentsToDoneEvenWithManualDone(t *testing.T) {
+	h := newHarness(t)
+	story, _, _ := h.misaligned()
+	if !h.svc.ManualDone {
+		t.Fatal("service must have manual done")
+	}
+	moves := h.sync("@dev", false)
+	if len(moves) != 1 || moves[0].To != core.StatusDone {
+		t.Fatalf("moves = %v", moves)
+	}
+	assertStatus(t, h, story.ID, core.StatusDone)
 }

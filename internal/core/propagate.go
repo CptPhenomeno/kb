@@ -49,13 +49,13 @@ func IndicatedStatus(children []*Item) Status {
 // Requirements are checked on entry only, so being blocked never makes an
 // item leave doing (SPEC.md §4.7).
 func Propagate(s *Snapshot, start string) []DerivedMove {
-	return PropagateWith(s, start, true)
+	return PropagateWith(s, start, StatusDone)
 }
 
-// PropagateWith is Propagate with the advance branch switchable: with
-// advance false parents are only regressed, never moved forward (auto_move_to_done
-// off, SPEC.md AUTO-2). Regression still climbs the hierarchy.
-func PropagateWith(s *Snapshot, start string, advance bool) []DerivedMove {
+// PropagateWith is Propagate with the advance capped: a parent is never
+// moved forward past max (review when auto_move_to_done is off, SPEC.md
+// MTD-2; done otherwise). Regression is not capped and climbs the hierarchy.
+func PropagateWith(s *Snapshot, start string, max Status) []DerivedMove {
 	sim := s.clone()
 	var moves []DerivedMove
 	for id := start; id != ""; {
@@ -63,7 +63,7 @@ func PropagateWith(s *Snapshot, start string, advance bool) []DerivedMove {
 		if item == nil {
 			break
 		}
-		to, ok := nextStatus(sim, item, advance)
+		to, ok := nextStatus(sim, item, max)
 		if !ok {
 			break
 		}
@@ -74,20 +74,23 @@ func PropagateWith(s *Snapshot, start string, advance bool) []DerivedMove {
 	return moves
 }
 
-// nextStatus returns the status item should move to, if any. With advance
-// false only regressions are returned.
-func nextStatus(s *Snapshot, item *Item, advance bool) (Status, bool) {
+// nextStatus returns the status item should move to, if any. The status
+// indicated by the children is capped at max, then the item moves to the most
+// advanced status up to it whose entry requirements hold. When there is none
+// it falls through to the regress branch.
+func nextStatus(s *Snapshot, item *Item, max Status) (Status, bool) {
 	children := s.Children(item.ID)
 	if len(children) == 0 {
 		return item.Status, false
 	}
-	if indicated := IndicatedStatus(children); advance && item.Status.Before(indicated) {
-		for st := indicated; item.Status.Before(st); st-- {
-			if len(CheckRequirements(s, item, st)) == 0 {
-				return st, true
-			}
+	indicated := IndicatedStatus(children)
+	if max.Before(indicated) {
+		indicated = max
+	}
+	for st := indicated; item.Status.Before(st); st-- {
+		if len(CheckRequirements(s, item, st)) == 0 {
+			return st, true
 		}
-		return item.Status, false
 	}
 	if stillValid(s, item) {
 		return item.Status, false
@@ -170,7 +173,7 @@ func syncItems(s *Snapshot, candidates []*Item) []DerivedMove {
 	moves := []DerivedMove{}
 	for _, e := range order {
 		item := sim.Get(e.id)
-		to, ok := nextStatus(sim, item, true)
+		to, ok := nextStatus(sim, item, StatusDone)
 		if !ok {
 			continue
 		}

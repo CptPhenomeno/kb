@@ -10,7 +10,7 @@ import (
 	"github.com/CptPhenomeno/kb/internal/store"
 )
 
-func TestMovingAChildKeepsTheParentColumnWhenAutoMoveToDoneIsOff(t *testing.T) {
+func TestMovingAChildAdvancesTheParentToDoingWhenAutoMoveToDoneIsOff(t *testing.T) {
 	db, err := store.Open(filepath.Join(t.TempDir(), "kb.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -38,7 +38,7 @@ func TestMovingAChildKeepsTheParentColumnWhenAutoMoveToDoneIsOff(t *testing.T) {
 	if got := status(t, svc, "KB-2"); got != core.StatusDoing {
 		t.Fatalf("child is %s, want doing", got)
 	}
-	if got := status(t, svc, "KB-1"); got != core.StatusTodo {
-		t.Fatalf("parent is %s, want it to stay in todo", got)
+	if got := status(t, svc, "KB-1"); got != core.StatusDoing {
+		t.Fatalf("parent is %s, want it to follow to doing", got)
 	}
 }

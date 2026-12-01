@@ -6,10 +6,10 @@ import (
 	"github.com/CptPhenomeno/kb/internal/core"
 )
 
-// manual switches the harness service to auto_move_forward = false.
+// manual switches the harness service to auto_move_to_done = false.
 func (h *harness) manual() { h.svc.ManualDone = true }
 
-func TestAdvanceOffKeepsStoryWhenAllTasksDone(t *testing.T) {
+func TestManualDoneMovesStoryToReviewWhenAllTasksDone(t *testing.T) {
 	h := newHarness(t)
 	h.manual()
 	story := h.add("@dev", core.TypeStory, "s", "", withStatus(core.StatusTodo))
@@ -18,23 +18,32 @@ func TestAdvanceOffKeepsStoryWhenAllTasksDone(t *testing.T) {
 	for _, id := range []string{a.ID, b.ID} {
 		h.mustMove("@dev", id, core.StatusDoing)
 		h.mustMove("@dev", id, core.StatusReview)
-		res := h.mustMove("@dev", id, core.StatusDone)
-		if len(res.Derived) != 0 {
-			t.Fatalf("derived = %v, want none", res.Derived)
-		}
+		h.mustMove("@dev", id, core.StatusDone)
 	}
-	assertStatus(t, h, story.ID, core.StatusTodo)
+	assertStatus(t, h, story.ID, core.StatusReview)
 }
 
-func TestAdvanceOffKeepsParentWhenChildAdded(t *testing.T) {
+func TestManualDoneNeverTakesParentToDone(t *testing.T) {
 	h := newHarness(t)
 	h.manual()
 	story := h.add("@dev", core.TypeStory, "s", "", withStatus(core.StatusTodo))
 	h.add("@dev", core.TypeTask, "t", story.ID, withStatus(core.StatusDone))
-	assertStatus(t, h, story.ID, core.StatusTodo)
+	assertStatus(t, h, story.ID, core.StatusReview)
 }
 
-func TestAdvanceOffKeepsParentWhenCriterionChecked(t *testing.T) {
+func TestManualDoneStopsAtDoingWhenOwnTestsBlockReview(t *testing.T) {
+	h := newHarness(t)
+	h.manual()
+	task := h.add("@dev", core.TypeTask, "t", "", withStatus(core.StatusTodo), withTests("x"))
+	h.add("@dev", core.TypeSubtask, "st", task.ID, withStatus(core.StatusDone))
+	assertStatus(t, h, task.ID, core.StatusDoing)
+	if _, err := h.svc.SetTestState(ctx, "@dev", task.ID, "1", core.TestPassing, 0); err != nil {
+		t.Fatal(err)
+	}
+	assertStatus(t, h, task.ID, core.StatusReview)
+}
+
+func TestManualDoneAdvancesStoryWhenCriterionChecked(t *testing.T) {
 	h := newHarness(t)
 	h.manual()
 	story := h.add("@dev", core.TypeStory, "s", "", withStatus(core.StatusTodo), withCriteria("a"))
@@ -42,18 +51,22 @@ func TestAdvanceOffKeepsParentWhenCriterionChecked(t *testing.T) {
 	if _, err := h.svc.SetCriterion(ctx, "@dev", story.ID, 1, true, 0); err != nil {
 		t.Fatal(err)
 	}
-	assertStatus(t, h, story.ID, core.StatusTodo)
+	assertStatus(t, h, story.ID, core.StatusReview)
 }
 
-func TestAdvanceOffKeepsParentWhenTestPasses(t *testing.T) {
+func TestFailingTestRegressesReviewTaskToDoingWithCapDone(t *testing.T) {
 	h := newHarness(t)
-	h.manual()
 	task := h.add("@dev", core.TypeTask, "t", "", withStatus(core.StatusTodo), withTests("x"))
 	h.add("@dev", core.TypeSubtask, "st", task.ID, withStatus(core.StatusDone))
 	if _, err := h.svc.SetTestState(ctx, "@dev", task.ID, "1", core.TestPassing, 0); err != nil {
 		t.Fatal(err)
 	}
-	assertStatus(t, h, task.ID, core.StatusTodo)
+	assertStatus(t, h, task.ID, core.StatusDone)
+	h.forceStatus(task.ID, core.StatusReview)
+	if _, err := h.svc.SetTestState(ctx, "@dev", task.ID, "1", core.TestFailing, 0); err != nil {
+		t.Fatal(err)
+	}
+	assertStatus(t, h, task.ID, core.StatusDoing)
 }
 
 const importAdvancePlan = `
@@ -70,7 +83,7 @@ items:
         status: doing
 `
 
-func TestAdvanceOffKeepsParentsAfterImport(t *testing.T) {
+func TestManualDoneAdvancesParentsToDoingAfterImport(t *testing.T) {
 	for _, update := range []bool{false, true} {
 		h := newHarness(t)
 		h.manual()
@@ -82,7 +95,7 @@ func TestAdvanceOffKeepsParentsAfterImport(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		assertStatus(t, h, s.ID, core.StatusTodo)
+		assertStatus(t, h, s.ID, core.StatusDoing)
 	}
 }
 
@@ -107,7 +120,7 @@ func doneStory(t *testing.T) (*harness, *core.Item, *core.Item) {
 	return h, story, task
 }
 
-func TestAdvanceOffRegressesReviewStoryWhenTaskReturnsToDoing(t *testing.T) {
+func TestManualDoneRegressesReviewStoryWhenTaskReturnsToDoing(t *testing.T) {
 	h := newHarness(t)
 	story := h.add("@dev", core.TypeStory, "s", "")
 	task := h.add("@dev", core.TypeTask, "t", story.ID, withStatus(core.StatusReview))
@@ -120,7 +133,7 @@ func TestAdvanceOffRegressesReviewStoryWhenTaskReturnsToDoing(t *testing.T) {
 	}
 }
 
-func TestAdvanceOffRegressesAcrossSeveralLevels(t *testing.T) {
+func TestManualDoneRegressesAcrossSeveralLevels(t *testing.T) {
 	h := newHarness(t)
 	epic := h.add("@dev", core.TypeEpic, "e", "")
 	story := h.add("@dev", core.TypeStory, "s", epic.ID)
@@ -132,7 +145,7 @@ func TestAdvanceOffRegressesAcrossSeveralLevels(t *testing.T) {
 	assertStatus(t, h, epic.ID, core.StatusDoing)
 }
 
-func TestAdvanceOffRegressesAfterReparent(t *testing.T) {
+func TestManualDoneRegressesAfterReparent(t *testing.T) {
 	h, story, _ := doneStory(t)
 	other := h.add("@dev", core.TypeStory, "o", "")
 	open := h.add("@dev", core.TypeTask, "open", other.ID, withStatus(core.StatusTodo))
@@ -142,7 +155,7 @@ func TestAdvanceOffRegressesAfterReparent(t *testing.T) {
 	assertStatus(t, h, story.ID, core.StatusDoing)
 }
 
-func TestAdvanceOffRegressionWritesDerivedMovedEvents(t *testing.T) {
+func TestManualDoneRegressionWritesDerivedMovedEvents(t *testing.T) {
 	h, story, task := doneStory(t)
 	h.mustMove("@dev", task.ID, core.StatusDoing)
 	ev := lastEvent(t, h, story.ID)
@@ -151,7 +164,7 @@ func TestAdvanceOffRegressionWritesDerivedMovedEvents(t *testing.T) {
 	}
 }
 
-func TestAdvanceOffClaimAndReleaseStillMove(t *testing.T) {
+func TestManualDoneClaimAndReleaseStillMove(t *testing.T) {
 	h := newHarness(t)
 	h.manual()
 	task := h.add("@dev", core.TypeTask, "t", "", withStatus(core.StatusTodo))
