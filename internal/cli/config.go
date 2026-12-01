@@ -12,15 +12,15 @@ import (
 )
 
 // configKeys are the keys kb config can read and write.
-var configKeys = []string{"auto_move_forward"}
+var configKeys = []string{"auto_move_to_done"}
 
-const configKeysHint = "allowed keys: auto_move_forward"
+const configKeysHint = "allowed keys: auto_move_to_done"
 
 func (c *cli) configCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "config",
-		Short: "Show the effective auto_move_forward and where it comes from; set or unset it",
-		Long: "Without arguments, print the effective auto_move_forward and its source: project\n" +
+		Short: "Show the effective auto_move_to_done and where it comes from; set or unset it",
+		Long: "Without arguments, print the effective auto_move_to_done and its source: project\n" +
 			"(.kanban/config.toml), global (the user config) or default. Outside a board the\n" +
 			"project level is simply absent. set and unset need a board unless --global is given.\n" +
 			configKeysHint + ".",
@@ -49,13 +49,13 @@ func (c *cli) configShow() error {
 	}
 	if c.g.json {
 		return printJSON(c.app.Stdout, map[string]any{
-			"auto_move_forward": map[string]any{"value": v, "source": string(src)},
+			"auto_move_to_done": map[string]any{"value": v, "source": string(src)},
 		})
 	}
 	if c.g.quiet {
 		return nil
 	}
-	_, err = fmt.Fprintf(c.app.Stdout, "auto_move_forward = %t (%s)\n", v, src)
+	_, err = fmt.Fprintf(c.app.Stdout, "auto_move_to_done = %t (%s)\n", v, src)
 	return err
 }
 
@@ -96,8 +96,8 @@ func (c *cli) projectConfigPath() (string, error) {
 func (c *cli) configSetCmd() *cobra.Command {
 	var global bool
 	cmd := &cobra.Command{
-		Use:   "set auto_move_forward true|false [--global]",
-		Short: "Set auto_move_forward in the project config, or in the user config with --global",
+		Use:   "set auto_move_to_done true|false [--global]",
+		Short: "Set auto_move_to_done in the project config, or in the user config with --global",
 		Args:  args(2, 2),
 		RunE: func(cmd *cobra.Command, a []string) error {
 			if err := checkConfigKey(cmd, a[0]); err != nil {
@@ -134,8 +134,8 @@ func (c *cli) configSetCmd() *cobra.Command {
 func (c *cli) configUnsetCmd() *cobra.Command {
 	var global bool
 	cmd := &cobra.Command{
-		Use:   "unset auto_move_forward [--global]",
-		Short: "Remove auto_move_forward from the project config, or from the user config with --global",
+		Use:   "unset auto_move_to_done [--global]",
+		Short: "Remove auto_move_to_done from the project config, or from the user config with --global",
 		Args:  args(1, 1),
 		RunE: func(cmd *cobra.Command, a []string) error {
 			if err := checkConfigKey(cmd, a[0]); err != nil {

@@ -52,8 +52,8 @@ func TestE2EConfigSetAndUnsetDoNotCheckTheOldKey(t *testing.T) {
 	e := newEnv(t)
 	setProjectAutoMoveToDone(t, e, "auto_move_forward = false")
 	setGlobalAutoMoveToDone(t, "auto_move_forward = false")
-	e.ok("config", "set", "auto_move_forward", "true")
-	e.ok("config", "set", "auto_move_forward", "true", "--global")
-	e.ok("config", "unset", "auto_move_forward")
-	e.ok("config", "unset", "auto_move_forward", "--global")
+	e.ok("config", "set", "auto_move_to_done", "true")
+	e.ok("config", "set", "auto_move_to_done", "true", "--global")
+	e.ok("config", "unset", "auto_move_to_done")
+	e.ok("config", "unset", "auto_move_to_done", "--global")
 }

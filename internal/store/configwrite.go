@@ -81,7 +81,8 @@ func SetProjectAutoMoveToDone(path string, value bool) error {
 
 // UnsetProjectAutoMoveToDone removes the auto_move_to_done line from the
 // project config at path, together with any auto_move_forward line, leaving
-// everything else as it is. The file is left untouched when both are absent or the file does not exist.
+// everything else as it is. The file is left untouched when both are absent
+// or the file does not exist.
 func UnsetProjectAutoMoveToDone(path string) error {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -152,7 +153,7 @@ func userHasOldKey() bool {
 	return ok
 }
 
-// userAutoMoveToDoneRaw returns the the option value in the user
+// userAutoMoveToDoneRaw returns the option value in the user
 // config whatever its type, and whether the key is there.
 func userAutoMoveToDoneRaw() (any, bool) {
 	path, err := userConfigPath()
