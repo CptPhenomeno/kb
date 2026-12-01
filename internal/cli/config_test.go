@@ -40,7 +40,7 @@ func TestE2EConfigPrintsValueAndSourceForEachLevel(t *testing.T) {
 	if got := e.ok("config"); got != "auto_move_forward = false (global)\n" {
 		t.Fatalf("global: %q", got)
 	}
-	setProjectAutoMoveForward(t, e, "auto_move_forward = true")
+	setProjectAutoMoveToDone(t, e, "auto_move_to_done = true")
 	if got := e.ok("config"); got != "auto_move_forward = true (project)\n" {
 		t.Fatalf("project: %q", got)
 	}
@@ -48,7 +48,7 @@ func TestE2EConfigPrintsValueAndSourceForEachLevel(t *testing.T) {
 
 func TestE2EConfigJSONHasValueAndSource(t *testing.T) {
 	e := newEnv(t)
-	setProjectAutoMoveForward(t, e, "auto_move_forward = false")
+	setProjectAutoMoveToDone(t, e, "auto_move_to_done = false")
 	v := e.jsonOf("config")
 	got, ok := v["auto_move_forward"].(map[string]any)
 	if !ok || got["value"] != false || got["source"] != "project" {
@@ -62,7 +62,7 @@ func TestE2EConfigSetWritesTheProjectFile(t *testing.T) {
 	if got := e.ok("config"); got != "auto_move_forward = false (project)\n" {
 		t.Fatalf("config: %q", got)
 	}
-	if !strings.Contains(readFile(t, projectConfigPath(e)), "auto_move_forward = false") {
+	if !strings.Contains(readFile(t, projectConfigPath(e)), "auto_move_to_done = false") {
 		t.Fatal("project file lacks the line")
 	}
 	if _, err := os.Stat(globalConfigPath()); err == nil {

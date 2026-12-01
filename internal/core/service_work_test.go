@@ -573,8 +573,8 @@ func TestNextClaimOfATodoTaskMovesItToDoing(t *testing.T) {
 	}
 }
 
-func TestZeroValueServiceKeepsAutomaticAdvance(t *testing.T) {
-	if (&core.Service{}).ManualAdvance {
+func TestZeroValueServiceKeepsTheDefaultPropagation(t *testing.T) {
+	if (&core.Service{}).ManualDone {
 		t.Fatal("a zero Service must keep automatic advance")
 	}
 }

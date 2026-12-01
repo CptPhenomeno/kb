@@ -10,7 +10,7 @@ import (
 func unsyncedBoard(t *testing.T) *env {
 	t.Helper()
 	e := newEnv(t)
-	setProjectAutoMoveForward(t, e, "auto_move_forward = false")
+	setProjectAutoMoveToDone(t, e, "auto_move_to_done = false")
 	storyWithTask(e)
 	e.ok("move", "KB-2", "doing")
 	return e

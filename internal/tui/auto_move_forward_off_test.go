@@ -17,7 +17,7 @@ func TestMovingAChildKeepsTheParentColumnWhenAutoMoveForwardIsOff(t *testing.T) 
 	}
 	t.Cleanup(func() { db.Close() })
 	svc := &core.Service{Store: db, Now: func() time.Time { return testNow }, Prefix: "KB",
-		ClaimTTL: 15 * time.Minute, ManualAdvance: true}
+		ClaimTTL: 15 * time.Minute, ManualDone: true}
 	ctx := context.Background()
 	if _, err := svc.Create(ctx, "@dev", core.Item{Type: core.TypeStory, Title: "Story", Status: core.StatusTodo}); err != nil {
 		t.Fatal(err)

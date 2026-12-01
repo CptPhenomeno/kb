@@ -27,8 +27,8 @@ func ResolveAutoMoveForward(project Config) (bool, AutoMoveForwardSource, error)
 	if err != nil {
 		return true, AutoMoveForwardDefault, err
 	}
-	if project.AutoMoveForwardSet {
-		return project.AutoMoveForward, AutoMoveForwardProject, nil
+	if project.AutoMoveToDoneSet {
+		return project.AutoMoveToDone, AutoMoveForwardProject, nil
 	}
 	if ok {
 		return v, AutoMoveForwardGlobal, nil

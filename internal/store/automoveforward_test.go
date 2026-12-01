@@ -56,13 +56,13 @@ func TestAutoMoveForwardGlobalFalseAppliesWhenProjectIsSilent(t *testing.T) {
 func TestAutoMoveForwardProjectWinsOverGlobal(t *testing.T) {
 	dir := automoveEnv(t)
 	writeGlobal(t, dir, "auto_move_forward = false\n")
-	v, src, err := ResolveAutoMoveForward(projectConfig(t, "auto_move_forward = true\n"))
+	v, src, err := ResolveAutoMoveForward(projectConfig(t, "auto_move_to_done = true\n"))
 	if err != nil || !v || src != AutoMoveForwardProject {
 		t.Fatalf("got %v, %q, %v; want true, project", v, src, err)
 	}
 	dir = automoveEnv(t)
 	writeGlobal(t, dir, "auto_move_forward = true\n")
-	v, src, err = ResolveAutoMoveForward(projectConfig(t, "auto_move_forward = false\n"))
+	v, src, err = ResolveAutoMoveForward(projectConfig(t, "auto_move_to_done = false\n"))
 	if err != nil || v || src != AutoMoveForwardProject {
 		t.Fatalf("got %v, %q, %v; want false, project", v, src, err)
 	}
@@ -87,7 +87,7 @@ func TestAutoMoveForwardNonBooleanInGlobalConfigIsAnError(t *testing.T) {
 		t.Fatalf("err = %v, want it to name the file and the value", err)
 	}
 	// The project value decides, but an invalid global value still fails.
-	_, _, err = ResolveAutoMoveForward(projectConfig(t, "auto_move_forward = false\n"))
+	_, _, err = ResolveAutoMoveForward(projectConfig(t, "auto_move_to_done = false\n"))
 	if err == nil || !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), "no") {
 		t.Fatalf("project set: err = %v, want it to name the global file and value", err)
 	}

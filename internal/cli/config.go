@@ -120,7 +120,7 @@ func (c *cli) configSetCmd() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				if err := store.SetProjectAutoMoveForward(path, value); err != nil {
+				if err := store.SetProjectAutoMoveToDone(path, value); err != nil {
 					return err
 				}
 			}
@@ -150,7 +150,7 @@ func (c *cli) configUnsetCmd() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				if err := store.UnsetProjectAutoMoveForward(path); err != nil {
+				if err := store.UnsetProjectAutoMoveToDone(path); err != nil {
 					return err
 				}
 			}

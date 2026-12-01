@@ -7,7 +7,7 @@ import (
 )
 
 // manual switches the harness service to auto_move_forward = false.
-func (h *harness) manual() { h.svc.ManualAdvance = true }
+func (h *harness) manual() { h.svc.ManualDone = true }
 
 func TestAdvanceOffKeepsStoryWhenAllTasksDone(t *testing.T) {
 	h := newHarness(t)

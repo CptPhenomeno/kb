@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// setProjectAutoMoveForward writes the project config of the test board.
-func setProjectAutoMoveForward(t *testing.T, e *env, line string) {
+// setProjectAutoMoveToDone writes the project config of the test board.
+func setProjectAutoMoveToDone(t *testing.T, e *env, line string) {
 	t.Helper()
 	cfg := filepath.Join(e.dir, ".kanban", "config.toml")
 	if err := os.WriteFile(cfg, []byte(line+"\n"), 0o644); err != nil {
@@ -44,7 +44,7 @@ func derivedOf(t *testing.T, v map[string]any) []any {
 
 func TestE2EMoveJSONHasEmptyDerivedWhenAutoMoveForwardIsOff(t *testing.T) {
 	e := newEnv(t)
-	setProjectAutoMoveForward(t, e, "auto_move_forward = false")
+	setProjectAutoMoveToDone(t, e, "auto_move_to_done = false")
 	storyWithTask(e)
 	moved := e.jsonOf("move", "KB-2", "doing")
 	if d := derivedOf(t, moved); len(d) != 0 {
@@ -62,7 +62,7 @@ func TestE2EMoveJSONListsTheRegressionWhenAutoMoveForwardIsOff(t *testing.T) {
 	if got := e.jsonOf("show", "KB-1")["status"]; got != "review" {
 		t.Fatalf("setup: story status = %v, want review", got)
 	}
-	setProjectAutoMoveForward(t, e, "auto_move_forward = false")
+	setProjectAutoMoveToDone(t, e, "auto_move_to_done = false")
 	moved := e.jsonOf("move", "KB-2", "doing")
 	d := derivedOf(t, moved)
 	if len(d) != 1 {
@@ -79,7 +79,7 @@ func TestE2EMoveJSONListsTheRegressionWhenAutoMoveForwardIsOff(t *testing.T) {
 
 func TestE2EStoryStaysAfterAllTasksAreDoneWithProjectAutoMoveForwardFalse(t *testing.T) {
 	e := newEnv(t)
-	setProjectAutoMoveForward(t, e, "auto_move_forward = false")
+	setProjectAutoMoveToDone(t, e, "auto_move_to_done = false")
 	e.ok("add", "story", "Login", "--status", "doing")
 	e.ok("add", "task", "A", "--parent", "KB-1", "--status", "todo")
 	e.ok("add", "task", "B", "--parent", "KB-1", "--status", "todo")
@@ -110,7 +110,7 @@ func TestE2EGlobalAutoMoveForwardFalseStopsTheAdvanceWhenTheProjectIsSilent(t *t
 func TestE2EProjectAutoMoveForwardTrueOverridesGlobalFalse(t *testing.T) {
 	e := newEnv(t)
 	setGlobalAutoMoveForward(t, "auto_move_forward = false")
-	setProjectAutoMoveForward(t, e, "auto_move_forward = true")
+	setProjectAutoMoveToDone(t, e, "auto_move_to_done = true")
 	storyWithTask(e)
 	if d := derivedOf(t, e.jsonOf("move", "KB-2", "review")); len(d) != 1 {
 		t.Fatalf("derived = %v, want the story advance", d)

@@ -15,15 +15,15 @@ import (
 // functions below edit its text line by line instead of re-encoding it
 // (see SPEC DEC-1.6).
 
-// autoMoveForwardLine matches an auto_move_forward assignment: the prefix up
+// autoMoveToDoneLine matches an auto_move_to_done assignment: the prefix up
 // to the value, the value, and whatever follows it (spaces, a comment).
-var autoMoveForwardLine = regexp.MustCompile(`^(\s*auto_move_forward\s*=\s*)([^\s#]*)(.*)$`)
+var autoMoveToDoneLine = regexp.MustCompile(`^(\s*auto_move_to_done\s*=\s*)([^\s#]*)(.*)$`)
 
-// SetProjectAutoMoveForward sets auto_move_forward in the project config at
+// SetProjectAutoMoveToDone sets auto_move_to_done in the project config at
 // path. An existing line is changed in place (keeping a trailing comment);
 // otherwise a line is appended at the end. The file is left untouched when it
 // already holds that value. A missing file is created.
-func SetProjectAutoMoveForward(path string, value bool) error {
+func SetProjectAutoMoveToDone(path string, value bool) error {
 	data, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
@@ -39,7 +39,7 @@ func SetProjectAutoMoveForward(path string, value bool) error {
 	found := false
 	for i, line := range lines {
 		cr := strings.HasSuffix(line, "\r")
-		m := autoMoveForwardLine.FindStringSubmatch(strings.TrimSuffix(line, "\r"))
+		m := autoMoveToDoneLine.FindStringSubmatch(strings.TrimSuffix(line, "\r"))
 		if m == nil {
 			continue
 		}
@@ -62,15 +62,15 @@ func SetProjectAutoMoveForward(path string, value bool) error {
 		if out != "" && !strings.HasSuffix(out, "\n") {
 			out += eol
 		}
-		out += "auto_move_forward = " + want + eol
+		out += "auto_move_to_done = " + want + eol
 	}
 	return writeFilePreservingMode(path, out)
 }
 
-// UnsetProjectAutoMoveForward removes the auto_move_forward line from the
+// UnsetProjectAutoMoveToDone removes the auto_move_to_done line from the
 // project config at path, leaving everything else as it is. The file is left
 // untouched when the key is absent or the file does not exist.
-func UnsetProjectAutoMoveForward(path string) error {
+func UnsetProjectAutoMoveToDone(path string) error {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -81,7 +81,7 @@ func UnsetProjectAutoMoveForward(path string) error {
 	lines := strings.Split(string(data), "\n")
 	kept := lines[:0:0]
 	for _, line := range lines {
-		if autoMoveForwardLine.MatchString(strings.TrimSuffix(line, "\r")) {
+		if autoMoveToDoneLine.MatchString(strings.TrimSuffix(line, "\r")) {
 			continue
 		}
 		kept = append(kept, line)

@@ -33,52 +33,52 @@ func readFileString(t *testing.T, path string) string {
 	return string(b)
 }
 
-func TestSetAutoMoveForwardReplacesExistingLine(t *testing.T) {
-	body := "prefix = \"KB\"\nauto_move_forward = true # keep\nclaim_ttl = \"15m\"\n"
+func TestSetAutoMoveToDoneReplacesExistingLine(t *testing.T) {
+	body := "prefix = \"KB\"\nauto_move_to_done = true # keep\nclaim_ttl = \"15m\"\n"
 	path := projectFile(t, body)
-	if err := SetProjectAutoMoveForward(path, false); err != nil {
+	if err := SetProjectAutoMoveToDone(path, false); err != nil {
 		t.Fatal(err)
 	}
-	want := "prefix = \"KB\"\nauto_move_forward = false # keep\nclaim_ttl = \"15m\"\n"
+	want := "prefix = \"KB\"\nauto_move_to_done = false # keep\nclaim_ttl = \"15m\"\n"
 	if got := readFileString(t, path); got != want {
 		t.Fatalf("got %q want %q", got, want)
 	}
 	cfg, err := LoadConfig(path)
-	if err != nil || !cfg.AutoMoveForwardSet || cfg.AutoMoveForward {
+	if err != nil || !cfg.AutoMoveToDoneSet || cfg.AutoMoveToDone {
 		t.Fatalf("cfg %+v err %v", cfg, err)
 	}
 }
 
-func TestSetAutoMoveForwardAppendsWhenMissing(t *testing.T) {
+func TestSetAutoMoveToDoneAppendsWhenMissing(t *testing.T) {
 	path := projectFile(t, "prefix = \"KB\"\n")
-	if err := SetProjectAutoMoveForward(path, true); err != nil {
+	if err := SetProjectAutoMoveToDone(path, true); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := readFileString(t, path), "prefix = \"KB\"\nauto_move_forward = true\n"; got != want {
+	if got, want := readFileString(t, path), "prefix = \"KB\"\nauto_move_to_done = true\n"; got != want {
 		t.Fatalf("got %q want %q", got, want)
 	}
 	// A file without a trailing newline still gets the line on its own row.
 	path = projectFile(t, "prefix = \"KB\"")
-	if err := SetProjectAutoMoveForward(path, false); err != nil {
+	if err := SetProjectAutoMoveToDone(path, false); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := readFileString(t, path), "prefix = \"KB\"\nauto_move_forward = false\n"; got != want {
+	if got, want := readFileString(t, path), "prefix = \"KB\"\nauto_move_to_done = false\n"; got != want {
 		t.Fatalf("got %q want %q", got, want)
 	}
 }
 
-func TestSetAutoMoveForwardKeepsCommentsOrderAndOtherKeys(t *testing.T) {
+func TestSetAutoMoveToDoneKeepsCommentsOrderAndOtherKeys(t *testing.T) {
 	path := projectFile(t, commentedConfig)
-	if err := SetProjectAutoMoveForward(path, false); err != nil {
+	if err := SetProjectAutoMoveToDone(path, false); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := readFileString(t, path), commentedConfig+"auto_move_forward = false\n"; got != want {
+	if got, want := readFileString(t, path), commentedConfig+"auto_move_to_done = false\n"; got != want {
 		t.Fatalf("got %q want %q", got, want)
 	}
-	if err := SetProjectAutoMoveForward(path, true); err != nil {
+	if err := SetProjectAutoMoveToDone(path, true); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := readFileString(t, path), commentedConfig+"auto_move_forward = true\n"; got != want {
+	if got, want := readFileString(t, path), commentedConfig+"auto_move_to_done = true\n"; got != want {
 		t.Fatalf("got %q want %q", got, want)
 	}
 	cfg, err := LoadConfig(path)
@@ -87,12 +87,12 @@ func TestSetAutoMoveForwardKeepsCommentsOrderAndOtherKeys(t *testing.T) {
 	}
 }
 
-func TestUnsetAutoMoveForwardRemovesOnlyItsLine(t *testing.T) {
-	path := projectFile(t, "# top\nprefix = \"KB\"\n  auto_move_forward=false\n# tail auto_move_forward = true\ntheme = \"nord\"\n")
-	if err := UnsetProjectAutoMoveForward(path); err != nil {
+func TestUnsetAutoMoveToDoneRemovesOnlyItsLine(t *testing.T) {
+	path := projectFile(t, "# top\nprefix = \"KB\"\n  auto_move_to_done=false\n# tail auto_move_to_done = true\ntheme = \"nord\"\n")
+	if err := UnsetProjectAutoMoveToDone(path); err != nil {
 		t.Fatal(err)
 	}
-	want := "# top\nprefix = \"KB\"\n# tail auto_move_forward = true\ntheme = \"nord\"\n"
+	want := "# top\nprefix = \"KB\"\n# tail auto_move_to_done = true\ntheme = \"nord\"\n"
 	if got := readFileString(t, path); got != want {
 		t.Fatalf("got %q want %q", got, want)
 	}
@@ -121,20 +121,20 @@ func pastMtime(t *testing.T, path string) time.Time {
 	return old
 }
 
-func TestSetAutoMoveForwardSameValueDoesNotRewrite(t *testing.T) {
-	body := commentedConfig + "auto_move_forward = false\n"
+func TestSetAutoMoveToDoneSameValueDoesNotRewrite(t *testing.T) {
+	body := commentedConfig + "auto_move_to_done = false\n"
 	path := projectFile(t, body)
 	old := pastMtime(t, path)
-	if err := SetProjectAutoMoveForward(path, false); err != nil {
+	if err := SetProjectAutoMoveToDone(path, false); err != nil {
 		t.Fatal(err)
 	}
 	assertUntouched(t, path, body, old)
 }
 
-func TestUnsetAutoMoveForwardMissingDoesNotRewrite(t *testing.T) {
+func TestUnsetAutoMoveToDoneMissingDoesNotRewrite(t *testing.T) {
 	path := projectFile(t, commentedConfig)
 	old := pastMtime(t, path)
-	if err := UnsetProjectAutoMoveForward(path); err != nil {
+	if err := UnsetProjectAutoMoveToDone(path); err != nil {
 		t.Fatal(err)
 	}
 	assertUntouched(t, path, commentedConfig, old)

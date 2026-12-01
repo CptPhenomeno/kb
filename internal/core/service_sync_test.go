@@ -33,7 +33,7 @@ func (h *harness) misaligned() (story, a, b *core.Item) {
 func TestSyncAdvancesStoryWhoseTasksAreAllDone(t *testing.T) {
 	h := newHarness(t)
 	story, _, _ := h.misaligned()
-	h.svc.ManualAdvance = false
+	h.svc.ManualDone = false
 	moves := h.sync("@dev", false)
 	if len(moves) != 1 || moves[0] != (core.DerivedMove{ID: story.ID, From: core.StatusTodo, To: core.StatusDone}) {
 		t.Fatalf("moves = %v", moves)
@@ -131,12 +131,12 @@ func TestSyncStopsParentWhereRequirementsBlock(t *testing.T) {
 func TestSyncAdvancesParentsEvenWhenAdvanceIsOff(t *testing.T) {
 	h := newHarness(t)
 	story, _, _ := h.misaligned()
-	if !h.svc.ManualAdvance {
+	if !h.svc.ManualDone {
 		t.Fatal("service should have advance off")
 	}
 	h.sync("@dev", false)
 	assertStatus(t, h, story.ID, core.StatusDone)
-	if !h.svc.ManualAdvance {
+	if !h.svc.ManualDone {
 		t.Fatal("Sync must not change the service setting")
 	}
 }

@@ -53,7 +53,7 @@ func Propagate(s *Snapshot, start string) []DerivedMove {
 }
 
 // PropagateWith is Propagate with the advance branch switchable: with
-// advance false parents are only regressed, never moved forward (auto_move_forward
+// advance false parents are only regressed, never moved forward (auto_move_to_done
 // off, SPEC.md AUTO-2). Regression still climbs the hierarchy.
 func PropagateWith(s *Snapshot, start string, advance bool) []DerivedMove {
 	sim := s.clone()
@@ -123,7 +123,7 @@ func (s *Snapshot) clone() *Snapshot {
 
 // SyncMoves realigns every item with children of the board with its
 // children, applying both advance and regress whatever the board's
-// auto_move_forward says, and returns the derived moves to apply in order.
+// auto_move_to_done says, and returns the derived moves to apply in order.
 // The snapshot is not modified.
 func SyncMoves(s *Snapshot) []DerivedMove {
 	return syncItems(s, s.Items())
