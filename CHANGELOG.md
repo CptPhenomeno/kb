@@ -4,6 +4,38 @@ All notable changes to kb are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.4.1] - 2026-12-01
+
+The option that stops parents from advancing now stops them before done
+instead of before any move. It is renamed `auto_move_to_done`. Read the
+Changed section before upgrading: a board that sets `auto_move_forward`
+fails until you rename the option.
+
+### Changed
+
+- **Warning: `auto_move_forward` is no longer accepted.** If it appears in
+  the project config or in the user config, every command that reads the
+  configuration, the TUI included, fails with exit code 1 and asks you to
+  rename the key. Run `kb config set auto_move_to_done true` or
+  `kb config set auto_move_to_done false`, adding `--global` for the user
+  config, to repair the file: the command also removes the old line and
+  keeps the comments and the other keys. The old value is never carried
+  over, so choose the new one yourself.
+- `auto_move_to_done` replaces `auto_move_forward`. With `false`, parents
+  still follow their children up to review but never enter done on their
+  own; `kb sync` or a manual move takes them to done. The default is still
+  `true`, so nothing changes if you never set the option.
+- A parent that no longer meets its status now goes back even when its
+  children push it forward, for example a task in review whose own test
+  fails returns to doing.
+- The guide, the README, `docs/cli-json.md` and the TUI help describe
+  `auto_move_to_done` and the migration.
+
+### Removed
+
+- The `auto_move_forward` mode, which stopped every advance of the
+  parents.
+
 ## [1.4.0] - 2026-11-30
 
 Parents can stop advancing on their own. A new `auto_move_forward` option

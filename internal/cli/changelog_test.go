@@ -89,12 +89,52 @@ func TestChangelog140SectionHasNoSpecCodes(t *testing.T) {
 	}
 }
 
+func TestChangelog141SectionWarnsAboutAutoMoveForwardAndListsRemovedMode(t *testing.T) {
+	sec := changelogSection(t, "v1.4.1")
+	if !strings.HasPrefix(sec, "## [1.4.1] - ") {
+		t.Fatalf("no [1.4.1] section; got %q", sec)
+	}
+	for _, h := range []string{"### Changed", "### Removed"} {
+		if !strings.Contains(sec, h) {
+			t.Errorf("section lacks %q", h)
+		}
+	}
+	changed := sec[strings.Index(sec, "### Changed"):]
+	if i := strings.Index(changed[3:], "\n### "); i >= 0 {
+		changed = changed[:i+3]
+	}
+	if !regexp.MustCompile(`(?i)\*\*(breaking|warning)`).MatchString(changed) {
+		t.Error("Changed has no bold Breaking/Warning lead-in")
+	}
+	for _, want := range []string{"auto_move_to_done", "auto_move_forward", "kb config set"} {
+		if !strings.Contains(sec, want) {
+			t.Errorf("section does not mention %q", want)
+		}
+	}
+	if strings.Contains(sec, "kb config show") {
+		t.Error("section mentions kb config show, which does not exist")
+	}
+	if !strings.Contains(sec[strings.Index(sec, "### Removed"):], "auto_move_forward") {
+		t.Error("Removed does not mention the old mode")
+	}
+}
+
+func TestChangelog141SectionHasNoSpecCodes(t *testing.T) {
+	sec := changelogSection(t, "v1.4.1")
+	if sec == "" {
+		t.Fatal("no [1.4.1] section")
+	}
+	if m := regexp.MustCompile(`\b(MTD|DEC|REL|QLT|AUTO)-\d+`).FindString(sec); m != "" {
+		t.Errorf("section mentions the spec code %s", m)
+	}
+}
+
 func TestChangelogHasEverySectionInOrder(t *testing.T) {
 	data, err := os.ReadFile("../../CHANGELOG.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !regexp.MustCompile(`(?s)## \[1\.4\.0\] - 2026-11-30.*## \[1\.3\.0\] - 2026-11-17.*## \[1\.2\.1\]`).Match(data) {
-		t.Error("1.4.0 must come above 1.3.0, and 1.3.0 above 1.2.1")
+	if !regexp.MustCompile(`(?s)## \[1\.4\.1\] - 2026-12-01.*## \[1\.4\.0\] - 2026-11-30.*## \[1\.3\.0\] - 2026-11-17.*## \[1\.2\.1\]`).Match(data) {
+		t.Error("1.4.1 must come above 1.4.0, 1.4.0 above 1.3.0, and 1.3.0 above 1.2.1")
 	}
 }
