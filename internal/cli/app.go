@@ -179,6 +179,9 @@ func (c *cli) open() (*Session, error) {
 		return nil, err
 	}
 	autoMoveToDone, _, err := store.ResolveAutoMoveToDone(cfg)
+	if err == nil {
+		_, err = store.ResolveCards(cfg) // validate the user file on every command
+	}
 	if err != nil {
 		_ = db.Close()
 		return nil, err

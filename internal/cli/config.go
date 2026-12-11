@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -12,16 +13,24 @@ import (
 )
 
 // configKeys are the keys kb config can read and write.
-var configKeys = []string{"auto_move_to_done"}
+var configKeys = func() []string {
+	keys := []string{"auto_move_to_done"}
+	for _, k := range store.CardsKeys {
+		keys = append(keys, k.Name)
+	}
+	return keys
+}()
 
-const configKeysHint = "allowed keys: auto_move_to_done"
+var configKeysHint = "allowed keys: " + strings.Join(configKeys, ", ")
 
 func (c *cli) configCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "config",
-		Short: "Show the effective auto_move_to_done and where it comes from; set or unset it",
-		Long: "Without arguments, print the effective auto_move_to_done and its source: project\n" +
-			"(.kanban/config.toml), global (the user config) or default. Outside a board the\n" +
+		Short: "Show the effective settings (auto_move_to_done, cards.*) and where they come from; set or unset them",
+		Long: "Without arguments, print each effective setting and its source: project\n" +
+			"(.kanban/config.toml), global (the user config) or default. The cards.* keys\n" +
+			"choose the language and the text format of new items; their values are the\n" +
+			"[cards] section of the config files. Outside a board the\n" +
 			"project level is simply absent. set and unset need a board unless --global is given.\n" +
 			configKeysHint + ".",
 		Args: unknownCommand,
@@ -47,16 +56,31 @@ func (c *cli) configShow() error {
 	if err != nil {
 		return err
 	}
+	cards, err := store.ResolveCards(cfg)
+	if err != nil {
+		return err
+	}
 	if c.g.json {
-		return printJSON(c.app.Stdout, map[string]any{
+		out := map[string]any{
 			"auto_move_to_done": map[string]any{"value": v, "source": string(src)},
-		})
+		}
+		for _, k := range store.CardsKeys {
+			out[k.Name] = map[string]any{"value": cards[k.Name].Value, "source": cards[k.Name].Source}
+		}
+		return printJSON(c.app.Stdout, out)
 	}
 	if c.g.quiet {
 		return nil
 	}
-	_, err = fmt.Fprintf(c.app.Stdout, "auto_move_to_done = %t (%s)\n", v, src)
-	return err
+	if _, err = fmt.Fprintf(c.app.Stdout, "auto_move_to_done = %t (%s)\n", v, src); err != nil {
+		return err
+	}
+	for _, k := range store.CardsKeys {
+		if _, err = fmt.Fprintf(c.app.Stdout, "%s = %s (%s)\n", k.Name, cards[k.Name].Value, cards[k.Name].Source); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // boardRoot returns the project root only if it holds a board directory.
@@ -96,12 +120,32 @@ func (c *cli) projectConfigPath() (string, error) {
 func (c *cli) configSetCmd() *cobra.Command {
 	var global bool
 	cmd := &cobra.Command{
-		Use:   "set auto_move_to_done true|false [--global]",
-		Short: "Set auto_move_to_done in the project config, or in the user config with --global",
-		Args:  args(2, 2),
+		Use:   "set <key> <value> [--global]",
+		Short: "Set a key in the project config, or in the user config with --global",
+		Long: "Set auto_move_to_done (true or false) or a cards.* key (one of its allowed values:\n" +
+			cardsValuesHelp() + ").\n" + configKeysHint + ".",
+		Args: args(2, 2),
 		RunE: func(cmd *cobra.Command, a []string) error {
 			if err := checkConfigKey(cmd, a[0]); err != nil {
 				return err
+			}
+			if key, ok := store.CardsKeyByName(a[0]); ok {
+				if err := key.Validate(a[1]); err != nil {
+					return &usageError{msg: err.Error(), usage: cmd.UseLine()}
+				}
+				var err error
+				if global {
+					err = store.SetUserCardsKey(a[0], a[1])
+				} else {
+					var path string
+					if path, err = c.projectConfigPath(); err == nil {
+						err = store.SetProjectCardsKey(path, a[0], a[1])
+					}
+				}
+				if err != nil {
+					return err
+				}
+				return c.configChangedValue(a[0], a[1], global)
 			}
 			var value bool
 			switch a[1] {
@@ -134,12 +178,27 @@ func (c *cli) configSetCmd() *cobra.Command {
 func (c *cli) configUnsetCmd() *cobra.Command {
 	var global bool
 	cmd := &cobra.Command{
-		Use:   "unset auto_move_to_done [--global]",
-		Short: "Remove auto_move_to_done from the project config, or from the user config with --global",
+		Use:   "unset <key> [--global]",
+		Short: "Remove a key from the project config, or from the user config with --global",
 		Args:  args(1, 1),
 		RunE: func(cmd *cobra.Command, a []string) error {
 			if err := checkConfigKey(cmd, a[0]); err != nil {
 				return err
+			}
+			if _, ok := store.CardsKeyByName(a[0]); ok {
+				var err error
+				if global {
+					err = store.UnsetUserCardsKey(a[0])
+				} else {
+					var path string
+					if path, err = c.projectConfigPath(); err == nil {
+						err = store.UnsetProjectCardsKey(path, a[0])
+					}
+				}
+				if err != nil {
+					return err
+				}
+				return c.configChangedValue(a[0], nil, global)
 			}
 			if global {
 				if err := store.UnsetUserAutoMoveToDone(); err != nil {
@@ -161,26 +220,39 @@ func (c *cli) configUnsetCmd() *cobra.Command {
 	return cmd
 }
 
-// configChanged reports a set (value != "") or unset.
+// cardsValuesHelp lists the allowed values of every cards key.
+func cardsValuesHelp() string {
+	var parts []string
+	for _, k := range store.CardsKeys {
+		parts = append(parts, k.Name+": "+strings.Join(k.Allowed, ", ")+" (default "+k.Default()+")")
+	}
+	return strings.Join(parts, "\n")
+}
+
+// configChanged reports a set (value != "") or unset of a boolean key.
 func (c *cli) configChanged(key, value string, global bool) error {
+	if value == "" {
+		return c.configChangedValue(key, nil, global)
+	}
+	return c.configChangedValue(key, value == "true", global)
+}
+
+// configChangedValue reports a set (value != nil) or unset.
+func (c *cli) configChangedValue(key string, value any, global bool) error {
 	level := "project"
 	if global {
 		level = "global"
 	}
 	if c.g.json {
-		out := map[string]any{"key": key, "level": level, "value": nil}
-		if value != "" {
-			out["value"] = value == "true"
-		}
-		return printJSON(c.app.Stdout, out)
+		return printJSON(c.app.Stdout, map[string]any{"key": key, "level": level, "value": value})
 	}
 	if c.g.quiet {
 		return nil
 	}
-	if value == "" {
+	if value == nil {
 		_, err := fmt.Fprintf(c.app.Stdout, "✓ %s unset (%s)\n", key, level)
 		return err
 	}
-	_, err := fmt.Fprintf(c.app.Stdout, "✓ %s = %s (%s)\n", key, value, level)
+	_, err := fmt.Fprintf(c.app.Stdout, "✓ %s = %v (%s)\n", key, value, level)
 	return err
 }

@@ -33,15 +33,15 @@ func noBoard(t *testing.T) *env {
 
 func TestE2EConfigPrintsValueAndSourceForEachLevel(t *testing.T) {
 	e := newEnv(t)
-	if got := e.ok("config"); got != "auto_move_to_done = true (default)\n" {
+	if got := e.ok("config"); !strings.HasPrefix(got, "auto_move_to_done = true (default)\n") {
 		t.Fatalf("default: %q", got)
 	}
 	setGlobalAutoMoveToDone(t, "auto_move_to_done = false")
-	if got := e.ok("config"); got != "auto_move_to_done = false (global)\n" {
+	if got := e.ok("config"); !strings.HasPrefix(got, "auto_move_to_done = false (global)\n") {
 		t.Fatalf("global: %q", got)
 	}
 	setProjectAutoMoveToDone(t, e, "auto_move_to_done = true")
-	if got := e.ok("config"); got != "auto_move_to_done = true (project)\n" {
+	if got := e.ok("config"); !strings.HasPrefix(got, "auto_move_to_done = true (project)\n") {
 		t.Fatalf("project: %q", got)
 	}
 }
@@ -82,7 +82,7 @@ func TestE2EConfigSetRepairsAProjectFileWithTheOldKey(t *testing.T) {
 		t.Fatalf("file after set:\n%s", got)
 	}
 	e.ok("list")
-	if out := e.ok("config"); out != "auto_move_to_done = false (project)\n" {
+	if out := e.ok("config"); !strings.HasPrefix(out, "auto_move_to_done = false (project)\n") {
 		t.Fatalf("config: %q", out)
 	}
 }
@@ -131,7 +131,7 @@ func TestE2EConfigRejectsTheOldKeyAsUnknown(t *testing.T) {
 func TestE2EConfigSetWritesTheProjectFile(t *testing.T) {
 	e := newEnv(t)
 	e.ok("config", "set", "auto_move_to_done", "false")
-	if got := e.ok("config"); got != "auto_move_to_done = false (project)\n" {
+	if got := e.ok("config"); !strings.HasPrefix(got, "auto_move_to_done = false (project)\n") {
 		t.Fatalf("config: %q", got)
 	}
 	if !strings.Contains(readFile(t, projectConfigPath(e)), "auto_move_to_done = false") {
@@ -148,7 +148,7 @@ func TestE2EConfigSetGlobalWritesTheGlobalFile(t *testing.T) {
 	if !strings.Contains(readFile(t, globalConfigPath()), "auto_move_to_done = false") {
 		t.Fatal("global file lacks the line")
 	}
-	if got := e.ok("config"); got != "auto_move_to_done = false (global)\n" {
+	if got := e.ok("config"); !strings.HasPrefix(got, "auto_move_to_done = false (global)\n") {
 		t.Fatalf("config: %q", got)
 	}
 }
@@ -158,11 +158,11 @@ func TestE2EConfigUnsetLetsTheNextLevelDecide(t *testing.T) {
 	setGlobalAutoMoveToDone(t, "auto_move_to_done = false")
 	e.ok("config", "set", "auto_move_to_done", "true")
 	e.ok("config", "unset", "auto_move_to_done")
-	if got := e.ok("config"); got != "auto_move_to_done = false (global)\n" {
+	if got := e.ok("config"); !strings.HasPrefix(got, "auto_move_to_done = false (global)\n") {
 		t.Fatalf("after project unset: %q", got)
 	}
 	e.ok("config", "unset", "auto_move_to_done", "--global")
-	if got := e.ok("config"); got != "auto_move_to_done = true (default)\n" {
+	if got := e.ok("config"); !strings.HasPrefix(got, "auto_move_to_done = true (default)\n") {
 		t.Fatalf("after global unset: %q", got)
 	}
 	e.ok("config", "unset", "auto_move_to_done") // already absent: still fine
@@ -203,11 +203,11 @@ func TestE2EConfigGlobalWorksOutsideABoard(t *testing.T) {
 	e := noBoard(t)
 	e.ok("config", "set", "auto_move_to_done", "false", "--global")
 	// reading also works: the project level is simply absent
-	if got := e.ok("config"); got != "auto_move_to_done = false (global)\n" {
+	if got := e.ok("config"); !strings.HasPrefix(got, "auto_move_to_done = false (global)\n") {
 		t.Fatalf("config: %q", got)
 	}
 	e.ok("config", "unset", "auto_move_to_done", "--global")
-	if got := e.ok("config"); got != "auto_move_to_done = true (default)\n" {
+	if got := e.ok("config"); !strings.HasPrefix(got, "auto_move_to_done = true (default)\n") {
 		t.Fatalf("config: %q", got)
 	}
 }
@@ -221,5 +221,65 @@ func TestE2EConfigWritesNoBoardEvents(t *testing.T) {
 	e.ok("config", "unset", "auto_move_to_done")
 	if after := e.ok("log", "--json"); after != before {
 		t.Fatalf("events changed:\n%s\n%s", before, after)
+	}
+}
+
+func TestE2ECardsConfigListFailsOnInvalidValueNamingFileAndKey(t *testing.T) {
+	e := newEnv(t)
+	e.ok("config", "set", "cards.language", "en")
+	if err := os.WriteFile(projectConfigPath(e), []byte("[cards]\ntask = \"storia\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, out := e.fail(1, "list")
+	if !strings.Contains(out, "config.toml") || !strings.Contains(out, "cards.task") {
+		t.Fatalf("error = %q", out)
+	}
+}
+
+func TestE2ECardsConfigSetGlobalKeepsProjectFileIntact(t *testing.T) {
+	e := newEnv(t)
+	body := "# board\nprefix = \"KB\" # ids\n\n[cards]\ntask = \"free\"\n"
+	if err := os.WriteFile(projectConfigPath(e), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e.ok("config", "set", "cards.language", "en", "--global")
+	if got := readFile(t, projectConfigPath(e)); got != body {
+		t.Fatalf("project changed: %q", got)
+	}
+	if got := readFile(t, globalConfigPath()); !strings.Contains(got, "language = \"en\"") {
+		t.Fatalf("global = %q", got)
+	}
+	e.ok("config", "set", "cards.epic", "free")
+	got := readFile(t, projectConfigPath(e))
+	if !strings.Contains(got, "# board\n") || !strings.Contains(got, "# ids") || !strings.Contains(got, "epic = \"free\"") {
+		t.Fatalf("project = %q", got)
+	}
+	e.ok("config", "unset", "cards.epic")
+	if got := readFile(t, projectConfigPath(e)); strings.Contains(got, "epic") {
+		t.Fatalf("not unset: %q", got)
+	}
+	e.fail(1, "config", "set", "cards.task", "bogus")
+	e.fail(1, "config", "set", "cards.nope", "free")
+}
+
+func TestE2ECardsConfigJSONHasValueAndSourceForEveryKey(t *testing.T) {
+	e := newEnv(t)
+	e.ok("config", "set", "cards.language", "en", "--global")
+	e.ok("config", "set", "cards.bug", "free")
+	v := e.jsonOf("config")
+	for _, k := range []string{"cards.language", "cards.epic", "cards.story", "cards.task", "cards.bug", "cards.subtask", "cards.criteria", "cards.tests"} {
+		m, ok := v[k].(map[string]any)
+		if !ok || m["value"] == nil || m["source"] == nil {
+			t.Fatalf("%s = %#v", k, v[k])
+		}
+	}
+	if m := v["cards.language"].(map[string]any); m["value"] != "en" || m["source"] != "global" {
+		t.Fatalf("language = %#v", m)
+	}
+	if m := v["cards.bug"].(map[string]any); m["value"] != "free" || m["source"] != "project" {
+		t.Fatalf("bug = %#v", m)
+	}
+	if got := e.ok("config"); !strings.Contains(got, "cards.language = en (global)") {
+		t.Fatalf("text = %q", got)
 	}
 }
