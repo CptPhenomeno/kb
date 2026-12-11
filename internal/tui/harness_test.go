@@ -238,8 +238,17 @@ func sampleBoard() *fakeBackend {
 // newModel builds a model of the given size and runs its initial load.
 func newModel(t *testing.T, be *fakeBackend, w, h int) *Model {
 	t.Helper()
-	m := New(context.Background(), be, Options{Project: "api-gateway", Actor: "@dev",
-		Now: func() time.Time { return testNow }, Loc: time.UTC})
+	return newModelWith(t, be, w, h, nil)
+}
+
+// newModelWith is newModel with a hook to adjust the options.
+func newModelWith(t *testing.T, be *fakeBackend, w, h int, opts func(*Options)) *Model {
+	t.Helper()
+	o := Options{Project: "api-gateway", Actor: "@dev", Now: func() time.Time { return testNow }, Loc: time.UTC}
+	if opts != nil {
+		opts(&o)
+	}
+	m := New(context.Background(), be, o)
 	m.tickEvery = 0 // tests deliver ticks by hand
 	send(t, m, tea.WindowSizeMsg{Width: w, Height: h})
 	runCmd(t, m, m.Init(), 0)

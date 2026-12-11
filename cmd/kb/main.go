@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/CptPhenomeno/kb/internal/cli"
+	"github.com/CptPhenomeno/kb/internal/core"
 	"github.com/CptPhenomeno/kb/internal/store"
 	"github.com/CptPhenomeno/kb/internal/tui"
 )
@@ -24,9 +25,24 @@ func main() {
 			BoardSort: prefs.BoardSort, SaveBoardSort: store.SaveUserBoardSort,
 			CommandBar: prefs.CommandBar, SaveCommandBar: store.SaveUserCommandBar,
 			BoardCounter: prefs.Counter(), SaveBoardCounter: store.SaveUserBoardCounter,
+			Cards: func() tui.CardsConfig { return cardsConfig(s.Config) },
 		})
 	}
 	code := cli.Run(ctx, os.Args[1:], app)
 	stop()
 	os.Exit(code)
+}
+
+// cardsConfig reads the card language and the format of each type, which the
+// create form asks for; an unreadable configuration leaves the free text.
+func cardsConfig(cfg store.Config) tui.CardsConfig {
+	cards, err := store.ResolveCards(cfg)
+	if err != nil {
+		return tui.CardsConfig{}
+	}
+	out := tui.CardsConfig{Language: cards["cards.language"].Value, Formats: map[core.Type]string{}}
+	for _, t := range core.Types() {
+		out.Formats[t] = cards["cards."+t.String()].Value
+	}
+	return out
 }

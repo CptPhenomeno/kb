@@ -173,7 +173,7 @@ func (b *boardState) key(m *Model, key string) tea.Cmd {
 		b.toggleCounters(m)
 		return nil
 	case "n":
-		m.form = newForm(nil)
+		m.form = m.newForm(nil)
 		return nil
 	case "enter":
 		cmd := m.itemKey(key)

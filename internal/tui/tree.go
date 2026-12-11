@@ -269,7 +269,7 @@ func (t *treeState) key(m *Model, key string) tea.Cmd {
 			m.notice = fmt.Sprintf("%s has no children: select its parent to add a sibling", core.WithArticle(row.it.Type))
 			return nil
 		}
-		m.form = newForm(nil)
+		m.form = m.newForm(nil)
 		m.form.fields[fParent].value = row.it.ID
 		m.form.fields[fType].value = ct.String()
 		return nil

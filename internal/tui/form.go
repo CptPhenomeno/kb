@@ -21,6 +21,11 @@ type formField struct {
 	value   string   // text value, or the current choice
 	choices []string // nil for text fields
 	locked  bool     // shown but not editable (the type of an existing item)
+
+	// Set on the fields of the card format (the create form only).
+	id       string         // stable ID of the answer, e.g. "situation"
+	kind     core.FieldKind // how the answer is given
+	required bool
 }
 
 // formState is the open create or edit form.
@@ -39,6 +44,10 @@ type formState struct {
 	tags     []string // tags chosen for the card, in the order they were added
 	picker   *tagPicker
 	newTags  []pendingTag // tags created in the picker, stored when the form is saved
+
+	cards   CardsConfig       // formats by type; zero means free text
+	format  string            // format of the chosen type; "" or free means the free description
+	answers map[string]string // answers to the format fields by ID, kept across type changes
 }
 
 // formTab is a tab of the create form; the edit form has no tabs.
@@ -66,10 +75,113 @@ func (t formTab) fields() []int {
 	return []int{fTitle, fType, fParent, fPriority, fPoints, fTags, fSpec, fDescription}
 }
 
+// fCardBase is the index of the first field of the card format; the fields
+// of the format follow it, replacing the free description on the Details tab.
+const fCardBase = fTests + 1
+
+// cardMode reports whether the Details tab asks the format fields.
+func (f *formState) cardMode() bool { return f.format != "" && f.format != core.FormatFree }
+
+// cardLanguage is the language of the format fields.
+func (f *formState) cardLanguage() string {
+	if f.cards.Language == "" {
+		return core.LangIT
+	}
+	return f.cards.Language
+}
+
+// cardIndex is the field index of the format field with that ID, or -1.
+func (f *formState) cardIndex(id string) int {
+	for i := fCardBase; i < len(f.fields); i++ {
+		if f.fields[i].id == id {
+			return i
+		}
+	}
+	return -1
+}
+
+// syncCard builds the format fields for the chosen type. Answers are kept by
+// field ID, so a field shared by two formats (such as the notes) keeps its
+// text when the type changes, and returning to a format finds its answers.
+func (f *formState) syncCard() {
+	for i := fCardBase; i < len(f.fields); i++ {
+		f.answers[f.fields[i].id] = f.fields[i].value
+		delete(f.errs, i)
+	}
+	if len(f.fields) > fCardBase {
+		f.fields = f.fields[:fCardBase]
+	}
+	f.format = core.FormatFree
+	if f.editID != "" {
+		return
+	}
+	typ, err := core.ParseType(f.fields[fType].value)
+	if err != nil || f.cards.Formats[typ] == "" {
+		return
+	}
+	fields, err := core.CardFields(f.cards.Formats[typ], f.cardLanguage())
+	if err != nil {
+		return
+	}
+	f.format = f.cards.Formats[typ]
+	for _, fd := range fields {
+		ff := formField{label: fd.Prompt, id: fd.ID, kind: fd.Kind, required: fd.Required, value: f.answers[fd.ID]}
+		if fd.Kind == core.FieldChoice {
+			ff.choices = fd.Options
+			if !slices.Contains(fd.Options, ff.value) {
+				ff.value = fd.Options[len(fd.Options)/2] // a middle default, like priority
+			}
+		}
+		f.fields = append(f.fields, ff)
+	}
+	if f.focus >= len(f.fields) {
+		f.focus = fType
+	}
+}
+
+// answersByID is the current answer of every format field.
+func (f *formState) answersByID() map[string]string {
+	a := map[string]string{}
+	for i := fCardBase; i < len(f.fields); i++ {
+		a[f.fields[i].id] = f.fields[i].value
+	}
+	return a
+}
+
+// preview is the text the format fields compose, with … in place of the
+// required answers not given yet.
+func (f *formState) preview() string {
+	a := f.answersByID()
+	for i := fCardBase; i < len(f.fields); i++ {
+		if fld := f.fields[i]; fld.required && strings.TrimSpace(fld.value) == "" {
+			a[fld.id] = "…"
+		}
+	}
+	text, err := core.ComposeCard(f.format, f.cardLanguage(), a)
+	if err != nil {
+		return ""
+	}
+	return text
+}
+
+// tabFields lists the field indexes the tab moves among: on Details, the
+// format fields stand in for the free description.
+func (f *formState) tabFields(t formTab) []int {
+	fs := t.fields()
+	if t != formDetails || !f.cardMode() {
+		return fs
+	}
+	out := slices.Clone(fs[:len(fs)-1])
+	for i := fCardBase; i < len(f.fields); i++ {
+		out = append(out, i)
+	}
+	return out
+}
+
 // show makes tab t active and focuses its first field.
 func (f *formState) show(t formTab) {
 	f.tab = t
-	f.focus = t.fields()[0]
+	f.focus = f.tabFields(t)[0]
 }
 
 // tabOf is the tab a field lives on.
@@ -85,7 +197,7 @@ func tabOf(field int) formTab {
 
 // step moves the focus by delta among the fields of the active tab.
 func (f *formState) step(delta int) {
-	fs := f.tab.fields()
+	fs := f.tabFields(f.tab)
 	i := slices.Index(fs, f.focus)
 	f.focus = fs[(i+delta+len(fs))%len(fs)]
 }
@@ -120,8 +232,19 @@ func (f *formState) syncPointsLock() {
 	}
 }
 
+// newForm opens the create form (it is nil) with the formats configured for
+// the cards, or the edit form of it.
+func (m *Model) newForm(it *core.Item) *formState {
+	f := newForm(it)
+	if it == nil && m.opts.Cards != nil {
+		f.cards = m.opts.Cards()
+	}
+	f.syncCard()
+	return f
+}
+
 func newForm(it *core.Item) *formState {
-	f := &formState{errs: map[int]string{}, fields: []formField{
+	f := &formState{errs: map[int]string{}, answers: map[string]string{}, fields: []formField{
 		{label: "title"},
 		{label: "type", value: "task", choices: formTypes},
 		{label: "parent"},
@@ -212,6 +335,7 @@ func (m *Model) formKey(key, text string) tea.Cmd {
 			fld.value = fld.choices[i]
 			if f.focus == fType {
 				f.syncPointsLock()
+				f.syncCard()
 			}
 		}
 	case "backspace":
@@ -225,8 +349,17 @@ func (m *Model) formKey(key, text string) tea.Cmd {
 			}
 		}
 	case "ctrl+e":
+		if f.cardMode() {
+			return nil
+		}
 		return m.editDescription(f.fields[fDescription].value, "", 0)
 	case "enter":
+		if f.focus >= fCardBase && fld.kind == core.FieldList {
+			if fld.value != "" && !strings.HasSuffix(fld.value, "\n") {
+				fld.value += "\n"
+			}
+			return nil
+		}
 		switch f.focus {
 		case fDescription:
 			return m.editDescription(fld.value, "", 0)
@@ -312,6 +445,22 @@ func (m *Model) submitForm() tea.Cmd {
 	labels := slices.Clone(f.tags)
 	actor, editID, version := m.opts.Actor, f.editID, f.version
 	desc := f.fields[fDescription].value
+	if editID == "" && f.cardMode() {
+		errs := map[int]string{}
+		for i := fCardBase; i < len(f.fields); i++ {
+			if fld := f.fields[i]; fld.required && strings.TrimSpace(fld.value) == "" {
+				errs[i] = "required"
+			}
+		}
+		if len(errs) > 0 {
+			return func() tea.Msg { return formDoneMsg{errs: errs} }
+		}
+		text, err := core.ComposeCard(f.format, f.cardLanguage(), f.answersByID())
+		if err != nil {
+			return func() tea.Msg { return formDoneMsg{general: err.Error()} }
+		}
+		desc = text
+	}
 	var pending []pendingTag
 	for _, t := range f.newTags {
 		if f.chosenIndex(t.name) >= 0 {
@@ -447,6 +596,12 @@ func (m *Model) renderForm() string {
 		status = "saving… · tab or ↑ ↓ move · ← → change a choice"
 	case f.focus == fDescription:
 		status = "enter $EDITOR · ctrl+s saves · tab or ↑ ↓ move"
+	case f.focus >= fCardBase && f.fields[f.focus].kind == core.FieldList:
+		status = "enter adds an entry · ctrl+s saves · tab or ↑ ↓ move"
+	case f.focus >= fCardBase && f.fields[f.focus].choices != nil:
+		status = "enter or ctrl+s saves · tab or ↑ ↓ move · ← → change the choice"
+	case f.focus >= fCardBase:
+		status = "enter or ctrl+s saves · tab or ↑ ↓ move"
 	case f.focus == fTags:
 		status = "enter picks tags · ctrl+s saves · tab or ↑ ↓ move"
 	case f.focus == fAcceptance || f.focus == fTests:
@@ -468,8 +623,31 @@ func (m *Model) formBody(iw, avail int) []string {
 	f := m.form
 	var lines, items []string
 	lo, hi := 0, 0
+	previewDone := !f.cardMode()
+	cardStart := -1 // first line of the format fields
 	for i, fld := range f.fields {
 		if f.editID == "" && tabOf(i) != f.tab {
+			continue
+		}
+		if i == fDescription && f.cardMode() {
+			continue
+		}
+		if !previewDone && fld.id == "notes" {
+			lines = append(lines, m.renderPreview(iw)...)
+			previewDone = true
+		}
+		if i >= fCardBase {
+			start := len(lines)
+			if cardStart < 0 {
+				cardStart = start
+			}
+			lines = append(lines, m.renderCardField(i, iw)...)
+			if i == f.focus {
+				lo, hi = start, len(lines)-1
+			}
+			if e, ok := f.errs[i]; ok {
+				lines = append(lines, hang(strings.Repeat(" ", 4)+m.th.warn.Render("✗ "), 6, e, m.th.warn, iw, 6)...)
+			}
 			continue
 		}
 		label := m.th.muted.Render(fmt.Sprintf("%-12s", fld.label))
@@ -526,10 +704,58 @@ func (m *Model) formBody(iw, avail int) []string {
 			}
 		}
 	}
+	if !previewDone {
+		lines = append(lines, m.renderPreview(iw)...)
+	}
+	// On a format field the window shows the fields and the preview together
+	// when they fit, so the composed text is in view while typing.
+	if cardStart >= 0 && f.focus >= fCardBase && len(lines)-cardStart <= max(1, avail-2) {
+		lo, hi = cardStart, len(lines)-1
+	}
 	if f.editID == "" && f.tab != formDetails {
 		return tailWindow(lines, items, avail, m.th.muted)
 	}
 	return scrollWindow(lines, lo, hi, avail, m.th.muted)
+}
+
+// renderCardField shows a format field: its prompt, the card's own word or
+// question, followed by the answer.
+func (m *Model) renderCardField(i, iw int) []string {
+	f := m.form
+	fld := f.fields[i]
+	focused := i == f.focus
+	marker := "  "
+	if focused {
+		marker = m.th.fg(m.th.p.Accent).Render("› ")
+	}
+	head := marker + m.th.muted.Render(fld.label) + " "
+	if fld.choices != nil {
+		v := m.th.text.Render(fld.value)
+		if focused {
+			v = m.th.fg(m.th.p.Accent).Render("‹ ") + m.th.bright.Render(fld.value) + m.th.fg(m.th.p.Accent).Render(" ›")
+		}
+		return []string{truncate(head+v, iw)}
+	}
+	// The answer follows the prompt on its line and wraps under itself.
+	indent := displayWidth(head)
+	lines := m.wrapIndented(fld.value, indent, true, focused, iw)
+	lines[0] = head + strings.TrimPrefix(lines[0], strings.Repeat(" ", indent))
+	return lines
+}
+
+// renderPreview shows the text the format fields compose.
+func (m *Model) renderPreview(iw int) []string {
+	text := m.form.preview()
+	if text == "" {
+		return nil
+	}
+	lines := []string{"  " + m.th.muted.Render("preview")}
+	for _, ln := range strings.Split(text, "\n") {
+		for _, w := range wrapParagraph(ln, iw-4) {
+			lines = append(lines, "    "+m.th.fg(m.th.p.Green).Render(w))
+		}
+	}
+	return lines
 }
 
 // tailWindow shows head then the last of items, in at most avail lines; a
@@ -593,11 +819,18 @@ const descriptionLines = 6
 // descriptionLines: when longer, the last lines show, led by "…". The cursor
 // follows the last line when the field has the focus.
 func (m *Model) renderWrappedField(head, value string, capped, focused bool, iw int) []string {
+	lines := m.wrapIndented(value, 14, capped, focused, iw)
+	lines[0] = head + strings.TrimPrefix(lines[0], strings.Repeat(" ", 14))
+	return lines
+}
+
+// wrapIndented shows a text answer wrapped in the columns after indent.
+func (m *Model) wrapIndented(value string, indent int, capped, focused bool, iw int) []string {
 	limit := 0
 	if capped {
 		limit = descriptionLines
 	}
-	in := wrapInput(value, iw-14, limit)
+	in := wrapInput(value, iw-indent, limit)
 	if !focused && len(in) > 1 && in[len(in)-1] == "" {
 		in = in[:len(in)-1]
 	}
@@ -607,11 +840,7 @@ func (m *Model) renderWrappedField(head, value string, capped, focused bool, iw 
 	}
 	lines := make([]string, len(in))
 	for i, l := range in {
-		lead := strings.Repeat(" ", 14)
-		if i == 0 {
-			lead = head
-		}
-		lines[i] = lead + style.Render(l)
+		lines[i] = strings.Repeat(" ", indent) + style.Render(l)
 	}
 	if focused {
 		lines[len(lines)-1] += m.th.fg(m.th.p.Accent).Render("▌")
@@ -631,10 +860,10 @@ var tagSelectorKeys = []keyHint{
 var formKeys = []keyHint{
 	{"↑ ↓", "field", "move between fields (also tab)", false},
 	{"← →", "choice", "change a choice field", false},
-	{"ctrl+e", "editor", "edit the description in $EDITOR", false},
+	{"ctrl+e", "editor", "edit the free description in $EDITOR (a card format asks its fields instead)", false},
 	{"ctrl+← ctrl+→", "tab", "switch between the Details, Criteria and Tests tabs (create form)", false},
 	{"ctrl+s", "save", "create or save the item from any field", false},
-	{"enter", "save · $EDITOR · add", "save the item, or open $EDITOR on the description, add a criterion on acceptance, or open the tag selector on tags", false},
+	{"enter", "save · $EDITOR · add", "save the item, or open $EDITOR on the description, add a line on a list answer, add a criterion on acceptance, or open the tag selector on tags", false},
 	{"esc", "cancel", "close without saving", false},
 }
 

@@ -75,6 +75,15 @@ type Options struct {
 	BoardCounter string
 	// SaveBoardCounter stores the mode chosen with #; nil disables saving.
 	SaveBoardCounter func(mode string) error
+	// Cards gives the card language and the format of each type, read each
+	// time the create form opens; nil means every type is free text.
+	Cards func() CardsConfig
+}
+
+// CardsConfig is the card language and the format chosen for each type.
+type CardsConfig struct {
+	Language string
+	Formats  map[core.Type]string
 }
 
 type viewKind int
@@ -346,6 +355,15 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.form.show(tabOf(field))
 				}
 				break
+			}
+			first := -1 // focus the first unanswered field of the format
+			for field := range m.form.errs {
+				if field >= fCardBase && (first < 0 || field < first) {
+					first = field
+				}
+			}
+			if first >= 0 {
+				m.form.focus = first
 			}
 			return m, nil
 		}

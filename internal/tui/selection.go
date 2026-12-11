@@ -52,7 +52,7 @@ func (m *Model) itemKey(key string) tea.Cmd {
 		}
 	case "e":
 		if it != nil {
-			m.form = newForm(it)
+			m.form = m.newForm(it)
 		}
 	case "a":
 		return m.assign()

@@ -15,6 +15,12 @@ import (
 // tasks in To do; KB-1 has a pending test.
 func newLiveModel(t *testing.T) (*Model, *core.Service) {
 	t.Helper()
+	return newLiveModelWith(t, nil)
+}
+
+// newLiveModelWith is newLiveModel with a hook to adjust the options.
+func newLiveModelWith(t *testing.T, opts func(*Options)) (*Model, *core.Service) {
+	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "kb.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -31,7 +37,11 @@ func newLiveModel(t *testing.T) (*Model, *core.Service) {
 			t.Fatal(err)
 		}
 	}
-	m := New(ctx, NewBackend(svc, db), Options{Project: "demo", Actor: "@dev", Now: func() time.Time { return testNow }, Loc: time.UTC})
+	o := Options{Project: "demo", Actor: "@dev", Now: func() time.Time { return testNow }, Loc: time.UTC}
+	if opts != nil {
+		opts(&o)
+	}
+	m := New(ctx, NewBackend(svc, db), o)
 	m.tickEvery = 0
 	send(t, m, windowSize(160, 48))
 	runCmd(t, m, m.Init(), 0)
