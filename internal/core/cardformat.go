@@ -22,6 +22,8 @@ const (
 type Field struct {
 	ID       string    // Stable key of the answer, same in every language.
 	Label    string    // Keyword or heading shown in the composed text.
+	Prompt   string    // Plain-words question that says what to write.
+	Template string    // The format with this part marked "___", empty if none.
 	Kind     FieldKind // How the answer is given.
 	Required bool      // False for optional parts such as notes.
 	Options  []string  // Allowed values for FieldChoice, in the language.
@@ -222,7 +224,8 @@ func CardFields(format, lang string) ([]Field, error) {
 	}
 	out := make([]Field, len(defs))
 	for i, d := range defs {
-		out[i] = Field{ID: d.id, Label: d.label[lang], Kind: d.kind, Required: d.required, Options: d.options[lang]}
+		out[i] = Field{ID: d.id, Label: d.label[lang], Kind: d.kind, Required: d.required, Options: d.options[lang],
+			Prompt: prompts[format+"/"+d.id][lang], Template: template(format, lang, d.id)}
 	}
 	return out, nil
 }
@@ -262,4 +265,91 @@ func ComposeCard(format, lang string, answers map[string]string) (string, error)
 		text += "\n\n" + labels["notes"] + "\n" + a["notes"]
 	}
 	return text, nil
+}
+
+// templates holds, per format, the sentence the composed text follows and
+// the field IDs filling its placeholders in order.
+var templates = map[string]struct {
+	pattern map[string]string
+	ids     []string
+}{
+	FormatUserStory: {l("Come %s, voglio %s, così che %s.", "As a %s, I want %s, so that %s."), []string{"role", "goal", "benefit"}},
+	FormatJobStory:  {l("Quando %s, voglio %s, così da %s.", "When %s, I want to %s, so I can %s."), []string{"situation", "motivation", "outcome"}},
+	FormatEpicHypothesis: {l(
+		"Per %s che %s, %s è %s che %s. A differenza di %s, %s.",
+		"For %s who %s, the %s is a %s that %s. Unlike %s, our solution %s.",
+	), []string{"customers", "need", "solution", "what", "value", "alternative", "difference"}},
+	FormatGherkin: {l("Dato %s, quando %s, allora %s.", "Given %s, when %s, then %s."), []string{"context", "action", "outcome"}},
+}
+
+// gherkinExtra is the clause an optional gherkin part adds to the sentence.
+var gherkinExtra = map[string]map[string]string{
+	"and": l("e", "and"),
+	"but": l("ma", "but"),
+}
+
+// template shows the sentence of a format with the part id marked "___" and
+// the others as "…". It is empty when the format has no sentence or the part
+// is not in it.
+func template(format, lang, id string) string {
+	t, ok := templates[format]
+	if !ok {
+		return ""
+	}
+	args := make([]any, len(t.ids))
+	found := false
+	for i, x := range t.ids {
+		args[i] = "…"
+		if x == id {
+			args[i] = "___"
+			found = true
+		}
+	}
+	text := fmt.Sprintf(t.pattern[lang], args...)
+	if extra, ok := gherkinExtra[id]; ok && format == FormatGherkin {
+		return strings.TrimSuffix(text, ".") + ", " + extra[lang] + " ___."
+	}
+	if !found {
+		return ""
+	}
+	return text
+}
+
+// prompts holds the guiding question of every field, by "format/id". The
+// answer is written in the card language, so the question is too.
+var prompts = map[string]map[string]string{
+	"user-story/role":    l("Chi ha questo bisogno? (completa \"Come …\")", "Who needs this? (complete \"As a …\")"),
+	"user-story/goal":    l("Cosa vuole ottenere o fare questa persona? (completa \"voglio …\")", "What does this person want to do or get? (complete \"I want …\")"),
+	"user-story/benefit": l("Perché le serve? Quale vantaggio ne ricava? (completa \"così che …\")", "Why does it matter to them? What do they gain? (complete \"so that …\")"),
+	"user-story/notes":   l("Hai altre note da aggiungere? (facoltativo)", "Anything else worth noting? (optional)"),
+
+	"job-story/situation":  l("In quale situazione ti trovi quando ti serve? (completa \"Quando …\")", "In what situation do you need this? (complete \"When …\")"),
+	"job-story/motivation": l("Cosa vuoi poter fare in quella situazione? (completa \"voglio …\")", "What do you want to be able to do in that situation? (complete \"I want to …\")"),
+	"job-story/outcome":    l("Quale risultato vuoi ottenere? (completa \"così da …\")", "What result do you want to get? (complete \"so I can …\")"),
+	"job-story/notes":      l("Hai altre note da aggiungere? (facoltativo)", "Anything else worth noting? (optional)"),
+
+	"epic-hypothesis/customers":   l("Per quali persone o clienti è pensata? (completa \"Per …\")", "Which people or customers is it for? (complete \"For …\")"),
+	"epic-hypothesis/need":        l("Quale problema o bisogno hanno? (completa \"che …\")", "What problem or need do they have? (complete \"who …\")"),
+	"epic-hypothesis/solution":    l("Come si chiama la soluzione proposta?", "What is the proposed solution called?"),
+	"epic-hypothesis/what":        l("Che tipo di cosa è? (es. un servizio, una funzione, un report)", "What kind of thing is it? (e.g. a service, a feature, a report)"),
+	"epic-hypothesis/value":       l("Quale beneficio principale offre? (completa \"che …\")", "What main benefit does it give? (complete \"that …\")"),
+	"epic-hypothesis/alternative": l("Cosa usano oggi al suo posto? (completa \"A differenza di …\")", "What do they use today instead? (complete \"Unlike …\")"),
+	"epic-hypothesis/difference":  l("In cosa è diversa e migliore la soluzione proposta?", "How is the proposed solution different and better?"),
+	"epic-hypothesis/outcomes":    l("Quali risultati di business ti aspetti se funziona?", "Which business results do you expect if it works?"),
+	"epic-hypothesis/indicators":  l("Quali segnali anticipati mostreranno che sta funzionando?", "Which early signals will show that it is working?"),
+	"epic-hypothesis/notes":       l("Hai altre note da aggiungere? (facoltativo)", "Anything else worth noting? (optional)"),
+
+	"29119/summary":     l("Riassumi il problema in una frase.", "Summarize the problem in one sentence."),
+	"29119/environment": l("In quale ambiente si verifica? (es. versione, sistema, browser)", "In what environment does it happen? (e.g. version, system, browser)"),
+	"29119/steps":       l("Quali passi servono per riprodurlo?", "Which steps reproduce it?"),
+	"29119/expected":    l("Cosa dovrebbe succedere?", "What should happen?"),
+	"29119/actual":      l("Cosa succede invece?", "What happens instead?"),
+	"29119/severity":    l("Quanto è grave il problema?", "How serious is the problem?"),
+	"29119/notes":       l("Hai altre note da aggiungere? (facoltativo)", "Anything else worth noting? (optional)"),
+
+	"gherkin/context": l("Qual è il contesto di partenza? (completa \"Dato …\")", "What is the starting context? (complete \"Given …\")"),
+	"gherkin/action":  l("Quale azione avviene? (completa \"quando …\")", "What action happens? (complete \"when …\")"),
+	"gherkin/outcome": l("Quale risultato ti aspetti? (completa \"allora …\")", "What result do you expect? (complete \"then …\")"),
+	"gherkin/and":     l("Vuoi aggiungere un altro risultato o condizione? (completa \"e …\")", "Anything to add to the result? (complete \"and …\")"),
+	"gherkin/but":     l("C'è un'eccezione o un risultato escluso? (completa \"ma …\")", "Is there an exception or an excluded result? (complete \"but …\")"),
 }

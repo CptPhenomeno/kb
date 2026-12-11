@@ -52,6 +52,7 @@ type CardQuestion struct {
 	Options  []CardOption
 	Default  string
 	Optional bool   // An empty answer is accepted.
+	EndsList bool   // An empty answer ends the entries asked so far.
 	Error    string // Why the previous answer to this question was refused.
 }
 
@@ -233,7 +234,7 @@ func (f *cardFlow) run() *CardQuestion {
 
 	// Criteria for containers, tests for leaves.
 	if typ.IsParentType() {
-		texts, q := f.entries("criteria", "Criterion", s.Criteria)
+		texts, q := f.entries("criteria", l("Criterio", "Criterion")[s.Language], s.Criteria)
 		if q != nil {
 			return q
 		}
@@ -265,12 +266,18 @@ func (f *cardFlow) run() *CardQuestion {
 	}
 
 	// Priority.
+	// The initials h, m, l are accepted here, not in ParsePriority.
 	q = CardQuestion{ID: "priority", Text: "Priority", Kind: CardChoice, Default: PriorityMedium.String(),
 		Options: []CardOption{{"high", "high"}, {"medium", "medium"}, {"low", "low"}}}
-	if v, show = f.ask(&q, nil); show {
+	if v, show = f.ask(&q, func(v string) error {
+		if _, ok := priorityByInitial(v); !ok {
+			return fmt.Errorf("use one of: high, medium, low (or h, m, l)")
+		}
+		return nil
+	}); show {
 		return &q
 	}
-	it.Priority, _ = ParsePriority(v)
+	it.Priority, _ = priorityByInitial(v)
 
 	// Tags.
 	var tagOpts []CardOption
@@ -348,8 +355,18 @@ func splitList(v string) []string {
 	return out
 }
 
+// fieldQuestion builds the question of a format field: the template with the
+// part to fill marked, then the guiding question. The prefix names the entry
+// of a list, such as "Test 1: ".
 func fieldQuestion(id string, fd Field, prefix string) CardQuestion {
-	q := CardQuestion{ID: id, Text: prefix + fd.Label, Kind: CardText, Optional: !fd.Required}
+	text := fd.Prompt
+	if fd.Template != "" {
+		text = fd.Template + "\n" + text
+	}
+	if text == "" {
+		text = fd.Label
+	}
+	q := CardQuestion{ID: id, Text: prefix + text, Kind: CardText, Optional: !fd.Required}
 	switch fd.Kind {
 	case FieldList:
 		q.Kind = CardList
@@ -385,11 +402,7 @@ func (f *cardFlow) entries(prefix, noun, format string) ([]string, *CardQuestion
 			if i == 0 {
 				// The first part is the only one that may end the list.
 				q.Optional = true
-				if n == 1 {
-					q.Text += " (empty to skip)"
-				} else {
-					q.Text += " (empty to finish)"
-				}
+				q.EndsList = true
 			}
 			v, show := f.ask(&q, nil)
 			if show {
@@ -407,4 +420,16 @@ func (f *cardFlow) entries(prefix, noun, format string) ([]string, *CardQuestion
 		}
 		out = append(out, text)
 	}
+}
+
+// priorityByInitial parses a priority name or its initial, ignoring case.
+func priorityByInitial(v string) (Priority, bool) {
+	v = strings.ToLower(v)
+	for _, name := range []string{"high", "medium", "low"} {
+		if v == name || v == name[:1] {
+			p, err := ParsePriority(name)
+			return p, err == nil
+		}
+	}
+	return 0, false
 }

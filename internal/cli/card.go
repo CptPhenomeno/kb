@@ -216,6 +216,11 @@ func askTerminal(in *bufio.Reader, out io.Writer, q *core.CardQuestion) (string,
 		}
 	}
 	prompt := q.Text
+	if i := strings.LastIndex(prompt, "\n"); i >= 0 {
+		// A guiding text of several lines: the last one is the prompt.
+		fmt.Fprintln(out, prompt[:i])
+		prompt = prompt[i+1:]
+	}
 	if listed {
 		prompt = "  " + strings.ToLower(q.ID)
 	} else if len(q.Options) > 0 && q.Kind == core.CardChoice {
@@ -224,7 +229,10 @@ func askTerminal(in *bufio.Reader, out io.Writer, q *core.CardQuestion) (string,
 	if q.Default != "" {
 		prompt += " [" + q.Default + "]"
 	}
-	if q.Optional && q.Default == "" {
+	switch {
+	case q.EndsList:
+		prompt += " (empty to finish)"
+	case q.Optional && q.Default == "":
 		prompt += " (optional)"
 	}
 	if q.Kind == core.CardList {
