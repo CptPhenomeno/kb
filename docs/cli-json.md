@@ -280,3 +280,7 @@ With `--json`, errors are printed on stdout and the exit code is set:
 | `claimed` | 5 | another actor holds a valid claim |
 
 The `unmet` messages are stable and can be matched by agents.
+
+Without `--json`, `kb card --formats` prints one line per type, plus
+`criteria` and `tests`: the prompts that `kb card` shows, in the configured
+language, separated by ` · `. Optional fields are in square brackets.

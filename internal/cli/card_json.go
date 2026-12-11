@@ -212,13 +212,15 @@ func (c *cli) cardFormats(s *Session) error {
 	return nil
 }
 
+// writeFormat lists the prompts kb card shows, separated by " · " because the
+// prompts contain spaces and question marks. Optional fields are in brackets.
 func writeFormat(w io.Writer, name string, v formatView) {
-	labels := make([]string, len(v.Fields))
+	prompts := make([]string, len(v.Fields))
 	for i, f := range v.Fields {
-		labels[i] = f.Label
+		prompts[i] = f.Prompt
 		if !f.Required {
-			labels[i] += "?"
+			prompts[i] = "[" + f.Prompt + "]"
 		}
 	}
-	fmt.Fprintf(w, "%-9s %s: %s\n", name, v.Format, strings.Join(labels, ", "))
+	fmt.Fprintf(w, "%-9s %s: %s\n", name, v.Format, strings.Join(prompts, " · "))
 }

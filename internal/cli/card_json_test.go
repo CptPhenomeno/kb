@@ -212,3 +212,35 @@ var scripted = map[string]string{
 	"tests.1.context": "un token scaduto", "tests.1.action": "lo presento", "tests.1.outcome": "ricevo 401",
 	"points": "3",
 }
+
+func TestCardFormatsTextListsPromptsNotLabels(t *testing.T) {
+	e := cardEnv(t)
+	out := e.ok("card", "--formats")
+	for _, want := range []string{
+		"Qual è il problema?", "Dove l'hai rilevato?", "Come si riproduce?",
+		"Cosa ti aspettavi?", "Cosa è successo invece?", "Quanto è grave?",
+		"Come:", "voglio:", "così che:", "Quando:", "così da:",
+		"Problema:", "Obiettivo:", "Risultati attesi", "Dato:", "quando:",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing prompt %q in\n%s", want, out)
+		}
+	}
+	for _, bad := range []string{"Sommario", "ruolo", "situazione", "beneficio"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("label %q still listed in\n%s", bad, out)
+		}
+	}
+}
+
+func TestCardFormatsTextFollowsEnglishLanguage(t *testing.T) {
+	e := cardEnv(t)
+	e.ok("config", "set", "cards.language", "en")
+	out := e.ok("card", "--formats")
+	if !strings.Contains(out, "language  en") || strings.Contains(out, "Quando:") || strings.Contains(out, "Qual è") {
+		t.Fatalf("not english:\n%s", out)
+	}
+	if !strings.Contains(out, "When:") {
+		t.Fatalf("no english prompt:\n%s", out)
+	}
+}
