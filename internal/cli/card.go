@@ -210,17 +210,13 @@ func askTerminal(in *bufio.Reader, out io.Writer, q *core.CardQuestion) (string,
 		}
 	}
 	if listed {
-		fmt.Fprintf(out, "%s:\n", q.Text)
+		fmt.Fprintf(out, "%s:\n", strings.TrimSuffix(q.Text, ":"))
 		for _, o := range q.Options {
 			fmt.Fprintf(out, "  %s\n", o.Label)
 		}
 	}
-	prompt := q.Text
-	if i := strings.LastIndex(prompt, "\n"); i >= 0 {
-		// A guiding text of several lines: the last one is the prompt.
-		fmt.Fprintln(out, prompt[:i])
-		prompt = prompt[i+1:]
-	}
+	// A card word such as "Quando:" carries its colon; hints go before it.
+	prompt := strings.TrimSuffix(q.Text, ":")
 	if listed {
 		prompt = "  " + strings.ToLower(q.ID)
 	} else if len(q.Options) > 0 && q.Kind == core.CardChoice {

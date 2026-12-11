@@ -355,18 +355,11 @@ func splitList(v string) []string {
 	return out
 }
 
-// fieldQuestion builds the question of a format field: the template with the
-// part to fill marked, then the guiding question. The prefix names the entry
-// of a list, such as "Test 1: ".
+// fieldQuestion builds the question of a format field: the card's own word
+// that precedes it. The prefix names the entry of a list, such as
+// "Test 1 \u2014 ".
 func fieldQuestion(id string, fd Field, prefix string) CardQuestion {
-	text := fd.Prompt
-	if fd.Template != "" {
-		text = fd.Template + "\n" + text
-	}
-	if text == "" {
-		text = fd.Label
-	}
-	q := CardQuestion{ID: id, Text: prefix + text, Kind: CardText, Optional: !fd.Required}
+	q := CardQuestion{ID: id, Text: prefix + fd.Prompt, Kind: CardText, Optional: !fd.Required}
 	switch fd.Kind {
 	case FieldList:
 		q.Kind = CardList
@@ -395,7 +388,7 @@ func (f *cardFlow) entries(prefix, noun, format string) ([]string, *CardQuestion
 	for n := 1; ; n++ {
 		parts := map[string]string{}
 		for i, fd := range fields {
-			q := fieldQuestion(fmt.Sprintf("%s.%d.%s", prefix, n, fd.ID), fd, fmt.Sprintf("%s %d: ", noun, n))
+			q := fieldQuestion(fmt.Sprintf("%s.%d.%s", prefix, n, fd.ID), fd, entryPrefix(noun, n, i))
 			if format == FormatFree {
 				q.Text = fmt.Sprintf("%s %d", noun, n)
 			}
@@ -432,4 +425,12 @@ func priorityByInitial(v string) (Priority, bool) {
 		}
 	}
 	return 0, false
+}
+
+// entryPrefix names an entry of a list in front of its first part only.
+func entryPrefix(noun string, n, part int) string {
+	if part > 0 {
+		return ""
+	}
+	return fmt.Sprintf("%s %d \u2014 ", noun, n)
 }
