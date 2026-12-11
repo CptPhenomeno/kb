@@ -33,8 +33,19 @@ const (
 	LangEN = "en"
 )
 
-// FormatFree is the format whose single field is used as is.
-const FormatFree = "free"
+// Card format names: the single definition of the formats. The cards.* keys
+// of the configuration only choose among these.
+const (
+	FormatUserStory      = "user-story"
+	FormatJobStory       = "job-story"
+	FormatEpicHypothesis = "epic-hypothesis"
+	Format29119          = "29119"
+	FormatGherkin        = "gherkin"
+	FormatFree           = "free" // Its single field is used as is.
+)
+
+// CardLanguages returns the card languages, the default first.
+func CardLanguages() []string { return []string{LangIT, LangEN} }
 
 type fieldDef struct {
 	id       string
@@ -91,7 +102,7 @@ func entries(s string) []string {
 }
 
 var cardFormats = map[string]formatDef{
-	"user-story": {
+	FormatUserStory: {
 		fields: []fieldDef{
 			{"role", FieldText, true, l("ruolo", "role"), nil},
 			{"goal", FieldText, true, l("obiettivo", "goal"), nil},
@@ -99,7 +110,7 @@ var cardFormats = map[string]formatDef{
 		},
 		compose: sentence(l("Come %s, voglio %s, così che %s.", "As a %s, I want %s, so that %s."), "role", "goal", "benefit"),
 	},
-	"job-story": {
+	FormatJobStory: {
 		fields: []fieldDef{
 			{"situation", FieldText, true, l("situazione", "situation"), nil},
 			{"motivation", FieldText, true, l("motivazione", "motivation"), nil},
@@ -107,7 +118,7 @@ var cardFormats = map[string]formatDef{
 		},
 		compose: sentence(l("Quando %s, voglio %s, così da %s.", "When %s, I want to %s, so I can %s."), "situation", "motivation", "outcome"),
 	},
-	"epic-hypothesis": {
+	FormatEpicHypothesis: {
 		fields: []fieldDef{
 			{"customers", FieldText, true, l("destinatari", "customers"), nil},
 			{"need", FieldText, true, l("bisogno", "need"), nil},
@@ -128,7 +139,7 @@ var cardFormats = map[string]formatDef{
 				"\n\n" + labels["indicators"] + "\n" + bulleted(entries(a["indicators"]))
 		},
 	},
-	"29119": {
+	Format29119: {
 		fields: []fieldDef{
 			{"summary", FieldText, true, l("Sommario", "Summary"), nil},
 			{"environment", FieldText, true, l("Ambiente", "Environment"), nil},
@@ -152,7 +163,7 @@ var cardFormats = map[string]formatDef{
 			return strings.Join(parts, "\n\n")
 		},
 	},
-	"gherkin": {
+	FormatGherkin: {
 		fields: []fieldDef{
 			{"context", FieldText, true, l("Dato", "Given"), nil},
 			{"action", FieldText, true, l("quando", "when"), nil},
@@ -206,7 +217,7 @@ func CardFields(format, lang string) ([]Field, error) {
 		return nil, err
 	}
 	defs := f.fields
-	if format != FormatFree && format != "gherkin" {
+	if format != FormatFree && format != FormatGherkin {
 		defs = append(slices.Clone(defs), notesField)
 	}
 	out := make([]Field, len(defs))

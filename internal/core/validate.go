@@ -9,6 +9,9 @@ import (
 // fibonacciPoints is the fixed story-point scale (SPEC.md §3.1).
 var fibonacciPoints = []int{1, 2, 3, 5, 8, 13}
 
+// AllowedPoints returns the story-point scale.
+func AllowedPoints() []int { return slices.Clone(fibonacciPoints) }
+
 // ValidateItem checks the fields of an item that do not depend on the rest
 // of the board. Hierarchy and relations are validated separately.
 func ValidateItem(it *Item) error {

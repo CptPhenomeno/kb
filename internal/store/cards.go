@@ -4,9 +4,12 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/CptPhenomeno/kb/internal/core"
 )
 
 // CardsKey describes one key of the [cards] section.
@@ -15,16 +18,30 @@ type CardsKey struct {
 	Allowed []string // Allowed values; the first one is the default.
 }
 
-// CardsKeys lists the cards.* keys in display order.
+// formatKey builds a key that allows the given formats, the first being the
+// default. The format names are defined by core alone: naming one it does
+// not define is a programming error, caught when the package loads.
+func formatKey(name string, formats ...string) CardsKey {
+	known := core.CardFormats()
+	for _, f := range formats {
+		if !slices.Contains(known, f) {
+			panic(fmt.Sprintf("%s allows %q, which core does not define as a card format", name, f))
+		}
+	}
+	return CardsKey{Name: name, Allowed: formats}
+}
+
+// CardsKeys lists the cards.* keys in display order. Formats and languages
+// come from core; each key only states which of them it allows.
 var CardsKeys = []CardsKey{
-	{"cards.language", []string{"it", "en"}},
-	{"cards.epic", []string{"epic-hypothesis", "free"}},
-	{"cards.story", []string{"user-story", "job-story", "free"}},
-	{"cards.task", []string{"job-story", "user-story", "free"}},
-	{"cards.bug", []string{"29119", "free"}},
-	{"cards.subtask", []string{"free"}},
-	{"cards.criteria", []string{"gherkin", "free"}},
-	{"cards.tests", []string{"gherkin", "free"}},
+	{"cards.language", core.CardLanguages()},
+	formatKey("cards.epic", core.FormatEpicHypothesis, core.FormatFree),
+	formatKey("cards.story", core.FormatUserStory, core.FormatJobStory, core.FormatFree),
+	formatKey("cards.task", core.FormatJobStory, core.FormatUserStory, core.FormatFree),
+	formatKey("cards.bug", core.Format29119, core.FormatFree),
+	formatKey("cards.subtask", core.FormatFree),
+	formatKey("cards.criteria", core.FormatGherkin, core.FormatFree),
+	formatKey("cards.tests", core.FormatGherkin, core.FormatFree),
 }
 
 // CardsKeyByName returns the cards key with that full name.

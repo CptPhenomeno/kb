@@ -1,6 +1,9 @@
 package core
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // allowedParents lists, for every type, the parent types it accepts
 // (SPEC.md §3.2). rootAllowed reports whether the type may have no parent.
@@ -63,3 +66,9 @@ func ValidateReparent(s *Snapshot, id, newParent string) error {
 	}
 	return ValidateParent(item.Type, &parent.Type)
 }
+
+// AllowedParents returns the types an item of type t may sit under.
+func AllowedParents(t Type) []Type { return slices.Clone(allowedParents[t]) }
+
+// RootAllowed reports whether an item of type t may have no parent.
+func RootAllowed(t Type) bool { return rootAllowed[t] }
