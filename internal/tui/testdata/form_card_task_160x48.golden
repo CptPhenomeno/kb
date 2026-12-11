@@ -45,4 +45,4 @@
 │                              │ │                             │ │                             │ │                             │ │                             │
 ╰──────────────────────────────╯ ╰─────────────────────────────╯ ╰─────────────────────────────╯ ╰─────────────────────────────╯ ╰─────────────────────────────╯
 14:04  agent-auth  KB-4  test "refresh rotates the token" → failing                                                                                             
-↑ ↓ field   ← → choice   ctrl+← ctrl+→ tab   ctrl+s save   enter save · $EDITOR · add   esc cancel                                                              
+↑ ↓ field   ← → choice   ctrl+← ctrl+→ tab   ctrl+s save   enter save · add   esc cancel                                                                        

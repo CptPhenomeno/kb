@@ -3,7 +3,6 @@ package tui
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -813,13 +812,25 @@ func (m *Model) viewBar() []keyHint {
 }
 
 // commandBar renders the key hints of the current view, wrapped to width.
-// formHints are the keys of the command bar in the form: without ctrl+e where
-// a card format replaces the description, since the key does nothing there.
+// formHints are the keys of the create and edit form. While a card format
+// replaces the description there is no external editor: the ctrl+e line goes
+// and enter no longer opens $EDITOR.
 func (m *Model) formHints() []keyHint {
-	if !m.form.cardMode() {
+	if m.form == nil || !m.form.cardMode() {
 		return formKeys
 	}
-	return slices.DeleteFunc(slices.Clone(formKeys), func(h keyHint) bool { return h.key == "ctrl+e" })
+	var out []keyHint
+	for _, h := range formKeys {
+		switch h.key {
+		case "ctrl+e":
+			continue
+		case "enter":
+			h.label = "save · add"
+			h.help = "save the item, add a line on a list answer, add a criterion on acceptance, or open the tag selector on tags"
+		}
+		out = append(out, h)
+	}
+	return out
 }
 
 func (m *Model) commandBar() []string {
@@ -935,7 +946,7 @@ func (m *Model) helpHints(tab int) (title, opens string, hints []keyHint) {
 	case 2:
 		return "Criteria and tests popup", "c", append(append(append([]keyHint{}, acceptKeys...), acceptInputKeys...), acceptConfirmKeys...)
 	case 3:
-		return "Create and edit form", "n, e", append(append([]keyHint{}, formKeys...), tagSelectorKeys...)
+		return "Create and edit form", "n, e", append(m.formHints(), tagSelectorKeys...)
 	}
 	return "Manage tags popup", "ctrl+p › Manage tags", append(append(append([]keyHint{}, tagsKeys...), tagsEditKeys...), tagsConfirmKeys[0])
 }
