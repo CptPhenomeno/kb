@@ -279,7 +279,7 @@ func TestEditorHintOnlyWhereCtrlEWorks(t *testing.T) {
 	}
 }
 
-func TestGuidedFormHidesTheEditorFromTheEnterLineAndTheHelp(t *testing.T) {
+func TestGuidedFormHidesTheEditorFromTheEnterLine(t *testing.T) {
 	enterLine := func(m *Model) string {
 		lines := strings.Split(screen(m), "\n")
 		return strings.Join(lines[len(lines)-3:], "\n")
@@ -289,21 +289,9 @@ func TestGuidedFormHidesTheEditorFromTheEnterLineAndTheHelp(t *testing.T) {
 	if s := enterLine(m); strings.Contains(s, "$EDITOR") || !strings.Contains(s, "enter save · add") {
 		t.Fatalf("guided enter line:\n%s", s)
 	}
-	m.openHelp()
-	m.setHelpTab(3) // the form tab; "?" is typed text while a form is open
-	if s := screen(m); !strings.Contains(s, "Create and edit form") || strings.Contains(s, "$EDITOR") || strings.Contains(s, "ctrl+e") {
-		t.Fatalf("guided help mentions the editor:\n%s", s)
-	}
-	golden(t, "help_form_guided_160x48", screen(m))
-	m.help = false
 	m.form.focus = fType
 	press(t, m, "right", "right", "right", "right") // subtask: free
 	if s := enterLine(m); !strings.Contains(s, "enter save · $EDITOR · add") {
 		t.Fatalf("free enter line:\n%s", s)
-	}
-	m.openHelp()
-	m.setHelpTab(3) // the form tab; "?" is typed text while a form is open
-	if s := screen(m); !strings.Contains(s, "ctrl+e") || !strings.Contains(s, "$EDITOR") {
-		t.Fatalf("free help lost the editor:\n%s", s)
 	}
 }

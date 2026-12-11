@@ -946,7 +946,7 @@ func (m *Model) helpHints(tab int) (title, opens string, hints []keyHint) {
 	case 2:
 		return "Criteria and tests popup", "c", append(append(append([]keyHint{}, acceptKeys...), acceptInputKeys...), acceptConfirmKeys...)
 	case 3:
-		return "Create and edit form", "n, e", append(m.formHints(), tagSelectorKeys...)
+		return "Create and edit form", "n, e", append(append([]keyHint{}, formKeys...), tagSelectorKeys...)
 	}
 	return "Manage tags popup", "ctrl+p › Manage tags", append(append(append([]keyHint{}, tagsKeys...), tagsEditKeys...), tagsConfirmKeys[0])
 }
