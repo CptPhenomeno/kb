@@ -57,9 +57,6 @@ type formState struct {
 	partErrs [2]map[int]string
 }
 
-// partCount is the number of parts of a gherkin entry.
-const partCount = 5
-
 // current is the field the keys type into: the focused part on a guided
 // tab, else the focused field.
 func (f *formState) current() *formField {
