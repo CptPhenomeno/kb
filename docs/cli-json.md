@@ -195,6 +195,72 @@ id. `--type` defaults to task and bug; `subtask` exits 3 (`rule`). With
 ignored, exit 3 (`rule`) if `--type` leaves neither, and a task in review
 stays in review. Exit 2 (`not_found`) means nothing is available.
 
+## Card
+
+`kb card --json` creates an item by asking the same questions as the
+terminal, without a terminal and without state: every call is independent, so
+an agent can resume from any answer. The agent reports each question to the
+person and never writes the card text itself; kb composes it.
+
+Pass the answers given so far as one JSON object on stdin, or in a file with
+`--answers FILE`. Keys are the question ids, values are strings (numbers are
+accepted). The flags of `kb card` (`--type`, `--parent`, `--title`, `--points`,
+`--prio`, `--tag`, `--spec`, `--blocks`, `--ref`) pre-answer their questions;
+an answer in the object wins over a flag.
+
+Question ids: `type`, `parent`, `title`, `field.<id>` (the fields of the format
+of the type, see `--formats`), `criteria.<n>.<part>` and `tests.<n>.<part>`
+(entry n, by part of the format; an empty first part ends the list), `points`,
+`priority`, `tags`, `spec`, `blocks`. Lists such as `tags` and `blocks` are
+comma separated. A key answered with an empty string takes the default, or
+leaves an optional question empty.
+
+While an answer is missing, the output is the next question:
+
+```json
+{"question": {"id": "type", "text": "Type", "kind": "choice",
+  "options": [{"value": "task", "label": "task"}], "default": "",
+  "error": "", "optional": false, "ends_list": false}}
+```
+
+`kind` is `text`, `choice`, `multi`, `list` or `confirm`. `options` is an
+empty array when the question has none. `error` is empty, or says why the
+previous answer to this question was refused: the same question comes back,
+so ask it again. `optional` means an empty answer is accepted; `ends_list`
+means an empty answer ends the criteria or tests entered so far.
+
+When every question is answered, the output is the preview, with the shape of
+an Item (see above) as `kb show --json` prints it, with no id yet and status
+`backlog`. Nothing is written.
+
+With `"confirm": true` among the answers the item is created and the output is
+the created Item, exactly as `kb add --json` prints it. With `--yaml` nothing
+is created and the output is the item as an entry of the plan format of
+`kb import`.
+
+Setup problems (an unknown parent, a board that cannot hold the item) are
+reported as errors, as for every command.
+
+## Card formats
+
+`kb card --formats --json` prints the text formats and the keywords of the
+active configuration, so that an agent that plans writes in the same format:
+
+```json
+{"language": "it",
+ "types": {"task": {"format": "job-story", "fields": [
+   {"id": "situation", "label": "situazione", "prompt": "Quando:", "kind": "text",
+    "required": true, "options": []}]}},
+ "criteria": {"format": "gherkin", "fields": [
+   {"id": "context", "label": "Dato", "prompt": "Dato:", "kind": "text",
+    "required": true, "options": []}]},
+ "tests": {"format": "gherkin", "fields": []}}
+```
+
+`types` has one entry per item type; `criteria` and `tests` describe the
+format of acceptance criteria and tests. `fields` are in asking order;
+`label` is the keyword or heading that appears in the composed text.
+
 ## Errors
 
 With `--json`, errors are printed on stdout and the exit code is set:

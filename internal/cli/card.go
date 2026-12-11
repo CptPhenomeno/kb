@@ -20,7 +20,8 @@ type cardFlags struct {
 	typ, parent, title, prio, spec, ref string
 	points                              int
 	tags, blocks                        []string
-	yaml                                bool
+	yaml, formats                       bool
+	answers                             string
 }
 
 func (c *cli) cardCmd() *cobra.Command {
@@ -38,11 +39,24 @@ func (c *cli) cardCmd() *cobra.Command {
 			"The language and the formats come from kb config (the cards.* keys).\n" +
 			"With --yaml the confirmed item is printed in the plan format of kb import\n" +
 			"instead of being created. Questions and the preview go to stderr, so the\n" +
-			"output can be piped. kb card needs an interactive terminal.",
+			"output can be piped. kb card needs an interactive terminal.\n\n" +
+			"With --json there are no prompts and no terminal is needed: the protocol is\n" +
+			"stateless. Pass the answers given so far as a JSON object on stdin or in\n" +
+			"--answers FILE; kb prints the next question as {\"question\": {...}}, or the\n" +
+			"preview when the answers are complete (nothing is written). With\n" +
+			"\"confirm\": true in the answers the item is created and printed as kb add\n" +
+			"--json does. kb card --formats --json prints the formats of the active\n" +
+			"configuration. See docs/cli-json.md.",
 		Args: args(0, 0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if f.formats {
+				return c.with(func(s *Session) error { return c.cardFormats(s) })
+			}
 			if c.g.json {
-				return &usageError{msg: "kb card does not support --json yet", usage: cmd.UseLine()}
+				return c.with(func(s *Session) error { return c.runCardJSON(cmd, s, &f) })
+			}
+			if f.answers != "" {
+				return &usageError{msg: "--answers needs --json", usage: cmd.UseLine()}
 			}
 			if c.app.Interactive == nil || !c.app.Interactive() {
 				return &usageError{msg: "kb card asks questions and needs an interactive terminal", usage: cmd.UseLine()}
@@ -60,6 +74,8 @@ func (c *cli) cardCmd() *cobra.Command {
 	fl.StringVar(&f.spec, "spec", "", "reference to the specification, e.g. SPEC.md#auth")
 	fl.StringArrayVar(&f.blocks, "blocks", nil, "ID or ref of an item this one blocks (repeatable)")
 	fl.StringVar(&f.ref, "ref", "", "stable symbolic key, unique in the board")
+	fl.StringVar(&f.answers, "answers", "", "with --json, read the answers from this JSON file instead of stdin")
+	fl.BoolVar(&f.formats, "formats", false, "print the text formats and keywords of the active configuration")
 	fl.BoolVar(&f.yaml, "yaml", false, "print the item as a plan.yaml entry instead of creating it")
 	return cmd
 }
@@ -172,17 +188,7 @@ func (c *cli) runCard(cmd *cobra.Command, s *Session, f *cardFlags) error {
 	if f.yaml {
 		return c.printCardYAML(it, draft.Blocks)
 	}
-	created, err := s.Service.Create(c.ctx, s.Actor, it)
-	if err != nil {
-		return err
-	}
-	for _, to := range draft.Blocks {
-		r := core.Relation{Kind: core.RelBlocks, From: created.ID, To: to}
-		if err := s.Service.Link(c.ctx, s.Actor, r); err != nil {
-			return err
-		}
-	}
-	return c.printItem(s, created, fmt.Sprintf("created %s (%s) in %s", created.ID, created.Type, created.Status))
+	return c.createCard(s, it, draft.Blocks)
 }
 
 var errInputEnded = errors.New("input ended before the card was complete")
