@@ -84,6 +84,10 @@ type Options struct {
 type CardsConfig struct {
 	Language string
 	Formats  map[core.Type]string
+	// Criteria and Tests are the formats of the entries of the Criteria and
+	// Tests tabs; "" or free means one text field.
+	Criteria string
+	Tests    string
 }
 
 type viewKind int
@@ -350,19 +354,16 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.form.errs == nil {
 				m.form.errs = map[int]string{}
 			}
-			for field := range m.form.errs { // show the tab holding the error
-				if m.form.editID == "" && tabOf(field) != m.form.tab {
-					m.form.show(tabOf(field))
-				}
-				break
-			}
-			first := -1 // focus the first unanswered field of the format
+			first := -1 // the first field with an error
 			for field := range m.form.errs {
-				if field >= fCardBase && (first < 0 || field < first) {
+				if first < 0 || field < first {
 					first = field
 				}
 			}
-			if first >= 0 {
+			if first >= 0 && m.form.editID == "" && tabOf(first) != m.form.tab {
+				m.form.show(tabOf(first)) // the tab holding the error
+			}
+			if first >= fCardBase { // focus the first unanswered field
 				m.form.focus = first
 			}
 			return m, nil

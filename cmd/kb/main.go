@@ -41,6 +41,7 @@ func cardsConfig(cfg store.Config) tui.CardsConfig {
 		return tui.CardsConfig{}
 	}
 	out := tui.CardsConfig{Language: cards["cards.language"].Value, Formats: map[core.Type]string{}}
+	out.Criteria, out.Tests = cards["cards.criteria"].Value, cards["cards.tests"].Value
 	for _, t := range core.Types() {
 		out.Formats[t] = cards["cards."+t.String()].Value
 	}
