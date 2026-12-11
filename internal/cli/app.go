@@ -30,6 +30,9 @@ type App struct {
 	Now       func() time.Time
 	GitUser   func() string
 	LaunchTUI func(context.Context, *Session) error
+	// Interactive reports whether stdin is a terminal a person types on.
+	// Nil means it is not.
+	Interactive func() bool
 }
 
 // Session is an open board ready to be used by a command or the TUI.
@@ -54,6 +57,10 @@ func DefaultApp() *App {
 	return &App{
 		Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr,
 		Getenv: os.Getenv, Cwd: cwd, Now: now,
+		Interactive: func() bool {
+			fi, err := os.Stdin.Stat()
+			return err == nil && fi.Mode()&os.ModeCharDevice != 0
+		},
 		GitUser: func() string {
 			out, err := exec.Command("git", "config", "user.name").Output()
 			if err != nil {
@@ -323,7 +330,7 @@ func (c *cli) rootCmd() *cobra.Command {
 		c.editCmd(), c.moveCmd(), c.linkCmd(true), c.linkCmd(false), c.nextCmd(),
 		c.claimCmd(), c.releaseCmd(), c.touchCmd(), c.phaseCmd(), c.testCmd(), c.acceptCmd(),
 		c.noteCmd(), c.rmCmd(), c.logCmd(), c.exportCmd(), c.guideCmd(), c.importCmd(),
-		c.tagCmd(), c.configCmd(), c.syncCmd(),
+		c.tagCmd(), c.configCmd(), c.syncCmd(), c.cardCmd(),
 	)
 	return root
 }

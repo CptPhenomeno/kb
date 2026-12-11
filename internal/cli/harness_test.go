@@ -22,6 +22,7 @@ type env struct {
 	now  time.Time
 	vars map[string]string
 	tui  func(context.Context, *Session) error
+	tty  bool // stdin counts as an interactive terminal
 }
 
 func newEnv(t *testing.T) *env {
@@ -37,14 +38,15 @@ func newEnv(t *testing.T) *env {
 func (e *env) app(stdin string) (*App, *bytes.Buffer, *bytes.Buffer) {
 	var out, errOut bytes.Buffer
 	return &App{
-		Stdin:     strings.NewReader(stdin),
-		Stdout:    &out,
-		Stderr:    &errOut,
-		Getenv:    func(k string) string { return e.vars[k] },
-		Cwd:       e.dir,
-		Now:       func() time.Time { return e.now },
-		GitUser:   func() string { return "dev" },
-		LaunchTUI: e.tui,
+		Stdin:       strings.NewReader(stdin),
+		Stdout:      &out,
+		Stderr:      &errOut,
+		Getenv:      func(k string) string { return e.vars[k] },
+		Cwd:         e.dir,
+		Now:         func() time.Time { return e.now },
+		GitUser:     func() string { return "dev" },
+		LaunchTUI:   e.tui,
+		Interactive: func() bool { return e.tty },
 	}, &out, &errOut
 }
 
