@@ -50,48 +50,39 @@ type formState struct {
 	format  string            // format of the chosen type; "" or free means the free description
 	answers map[string]string // answers to the format fields by ID, kept across type changes
 
-	// parts are the fields of an entry of the Criteria tab (first partCount)
-	// and of the Tests tab (the rest), when that tab asks its entries by
-	// parts; nil when both tabs take a single text.
-	parts  []formField
-	guided [2]bool // by list: criteria, tests
+	// parts are the fields of an entry of the Criteria tab ([0]) and of the
+	// Tests tab ([1]), when that tab asks its entries by parts.
+	parts    [2][]formField
+	part     int // focused part of the active guided tab, or -1 for focus
+	partErrs [2]map[int]string
 }
 
-// Entry parts have indexes from fPartBase, kept apart from the fixed fields
-// and the format fields: criteria first, then tests.
-const (
-	fPartBase = 100
-	partCount = 5
-)
+// partCount is the number of parts of a gherkin entry.
+const partCount = 5
 
-// fieldAt is the field with that index, an entry part or a regular field.
-func (f *formState) fieldAt(i int) *formField {
-	if i >= fPartBase {
-		return &f.parts[i-fPartBase]
+// current is the field the keys type into: the focused part on a guided
+// tab, else the focused field.
+func (f *formState) current() *formField {
+	if f.part >= 0 && f.guidedTab(f.tab) {
+		return &f.parts[listOfTab(f.tab)][f.part]
 	}
-	return &f.fields[i]
+	return &f.fields[f.focus]
 }
+
+// inParts reports whether the focus is on a part of the active guided tab.
+func (f *formState) inParts() bool { return f.part >= 0 && f.guidedTab(f.tab) }
 
 // listOfTab is 0 for the Criteria tab and 1 for the Tests tab.
 func listOfTab(t formTab) int { return int(t - formCriteria) }
 
 // guidedTab reports whether the tab asks its entries by parts.
 func (f *formState) guidedTab(t formTab) bool {
-	return (t == formCriteria || t == formTests) && f.guided[listOfTab(t)]
-}
-
-// partIndexes are the indexes of the parts of the guided tab.
-func partIndexes(t formTab) []int {
-	out := make([]int, partCount)
-	for i := range out {
-		out[i] = fPartBase + listOfTab(t)*partCount + i
-	}
-	return out
+	return (t == formCriteria || t == formTests) && f.parts[listOfTab(t)] != nil
 }
 
 // syncEntries builds the parts of the tabs whose format is gherkin.
 func (f *formState) syncEntries() {
-	f.parts, f.guided = nil, [2]bool{}
+	f.parts, f.part = [2][]formField{}, -1
 	if f.editID != "" {
 		return
 	}
@@ -103,24 +94,17 @@ func (f *formState) syncEntries() {
 		if err != nil {
 			continue
 		}
-		f.guided[n] = true
-		for len(f.parts) < n*partCount {
-			f.parts = append(f.parts, formField{})
-		}
 		for _, fd := range fields {
-			f.parts = append(f.parts, formField{label: fd.Prompt, id: fd.ID, kind: fd.Kind, required: fd.Required})
+			f.parts[n] = append(f.parts[n], formField{label: fd.Prompt, id: fd.ID, kind: fd.Kind, required: fd.Required})
 		}
-	}
-	for len(f.parts) < 2*partCount {
-		f.parts = append(f.parts, formField{})
 	}
 }
 
 // partAnswers are the answers typed in the parts of the tab.
 func (f *formState) partAnswers(t formTab) map[string]string {
 	a := map[string]string{}
-	for _, i := range partIndexes(t) {
-		a[f.fieldAt(i).id] = strings.TrimSpace(f.fieldAt(i).value)
+	for _, p := range f.parts[listOfTab(t)] {
+		a[p.id] = strings.TrimSpace(p.value)
 	}
 	return a
 }
@@ -139,9 +123,9 @@ func (f *formState) partsBlank(t formTab) bool {
 // not given yet.
 func (f *formState) partsPreview(t formTab) string {
 	a := f.partAnswers(t)
-	for _, i := range partIndexes(t) {
-		if fld := f.fieldAt(i); fld.required && a[fld.id] == "" {
-			a[fld.id] = "…"
+	for _, p := range f.parts[listOfTab(t)] {
+		if p.required && a[p.id] == "" {
+			a[p.id] = "…"
 		}
 	}
 	text, _ := core.ComposeCard(core.FormatGherkin, f.cardLanguage(), a)
@@ -149,35 +133,44 @@ func (f *formState) partsPreview(t formTab) string {
 }
 
 // addPart composes the entry typed in the parts of the tab and adds it to
-// the list. A blank entry is ignored; missing required parts come back as
-// errors by field index and the focus goes to the first of them.
-func (f *formState) addPart(t formTab) map[int]string {
+// the list. A blank entry is ignored; missing required parts are marked and
+// the focus goes to the first of them. It reports whether the entry is fine.
+func (f *formState) addPart(t formTab) bool {
 	if f.partsBlank(t) {
-		return nil
+		return true
 	}
+	n := listOfTab(t)
 	errs := map[int]string{}
-	for _, i := range partIndexes(t) {
-		if fld := f.fieldAt(i); fld.required && strings.TrimSpace(fld.value) == "" {
+	for i, p := range f.parts[n] {
+		if p.required && strings.TrimSpace(p.value) == "" {
 			errs[i] = "required"
 		}
 	}
 	if len(errs) > 0 {
-		f.errs = errs
-		f.focus = slices.Min(slices.Collect(maps.Keys(errs)))
-		return errs
+		f.showPartErrs(t, errs)
+		return false
 	}
 	text, err := core.ComposeCard(core.FormatGherkin, f.cardLanguage(), f.partAnswers(t))
 	if err != nil {
-		return map[int]string{partIndexes(t)[0]: err.Error()}
+		f.showPartErrs(t, map[int]string{0: err.Error()})
+		return false
 	}
 	list := f.listOf(t.fields()[0])
 	*list = append(*list, text)
-	for _, i := range partIndexes(t) {
-		f.fieldAt(i).value = ""
-		delete(f.errs, i)
+	for i := range f.parts[n] {
+		f.parts[n][i].value = ""
 	}
-	f.focus = partIndexes(t)[0]
-	return nil
+	f.partErrs[n], f.part = nil, 0
+	return true
+}
+
+// showPartErrs marks the parts in error on the tab and focuses the first.
+func (f *formState) showPartErrs(t formTab, errs map[int]string) {
+	f.partErrs[listOfTab(t)] = errs
+	if t != f.tab {
+		f.show(t)
+	}
+	f.part = slices.Min(slices.Collect(maps.Keys(errs)))
 }
 
 // formTab is a tab of the create form; the edit form has no tabs.
@@ -297,9 +290,6 @@ func (f *formState) preview() string {
 // tabFields lists the field indexes the tab moves among: on Details, the
 // format fields stand in for the free description.
 func (f *formState) tabFields(t formTab) []int {
-	if f.guidedTab(t) {
-		return partIndexes(t)
-	}
 	fs := t.fields()
 	if t != formDetails || !f.cardMode() {
 		return fs
@@ -315,15 +305,15 @@ func (f *formState) tabFields(t formTab) []int {
 func (f *formState) show(t formTab) {
 	f.tab = t
 	f.focus = f.tabFields(t)[0]
+	f.part = -1
+	if f.guidedTab(t) {
+		f.part = 0
+	}
 }
 
 // tabOf is the tab a field lives on.
 func tabOf(field int) formTab {
 	switch {
-	case field >= fPartBase+partCount:
-		return formTests
-	case field >= fPartBase:
-		return formCriteria
 	case field == fAcceptance:
 		return formCriteria
 	case field == fTests:
@@ -334,6 +324,11 @@ func tabOf(field int) formTab {
 
 // step moves the focus by delta among the fields of the active tab.
 func (f *formState) step(delta int) {
+	if f.inParts() {
+		n := len(f.parts[listOfTab(f.tab)])
+		f.part = (f.part + delta + n) % n
+		return
+	}
 	fs := f.tabFields(f.tab)
 	i := slices.Index(fs, f.focus)
 	f.focus = fs[(i+delta+len(fs))%len(fs)]
@@ -460,7 +455,7 @@ func (m *Model) formKey(key, text string) tea.Cmd {
 		f.step(-1)
 		return nil
 	}
-	fld := f.fieldAt(f.focus)
+	fld := f.current()
 	switch key {
 	case "left", "right":
 		if fld.choices != nil && !fld.locked {
@@ -477,8 +472,8 @@ func (m *Model) formKey(key, text string) tea.Cmd {
 			}
 		}
 	case "backspace":
-		if f.focus >= fPartBase {
-			t := tabOf(f.focus)
+		if f.inParts() {
+			t := f.tab
 			if list := f.listOf(t.fields()[0]); fld.value == "" && f.partsBlank(t) && len(*list) > 0 {
 				*list = (*list)[:len(*list)-1]
 			} else if r := []rune(fld.value); len(r) > 0 {
@@ -499,8 +494,8 @@ func (m *Model) formKey(key, text string) tea.Cmd {
 		}
 		return m.editDescription(f.fields[fDescription].value, "", 0)
 	case "enter":
-		if f.focus >= fPartBase {
-			f.addPart(tabOf(f.focus))
+		if f.inParts() {
+			f.addPart(f.tab)
 			return nil
 		}
 		if f.focus >= fCardBase && fld.kind == core.FieldList {
@@ -590,8 +585,8 @@ func (m *Model) submitForm() tea.Cmd {
 	f.addPending(fTests)
 	for _, t := range []formTab{formCriteria, formTests} {
 		if f.guidedTab(t) {
-			if errs := f.addPart(t); errs != nil {
-				return func() tea.Msg { return formDoneMsg{errs: errs} }
+			if !f.addPart(t) {
+				return func() tea.Msg { return formDoneMsg{} }
 			}
 		}
 	}
@@ -752,7 +747,7 @@ func (m *Model) renderForm() string {
 		status = "saving… · tab or ↑ ↓ move · ← → change a choice"
 	case f.focus == fDescription:
 		status = "enter $EDITOR · ctrl+s saves · tab or ↑ ↓ move"
-	case f.focus >= fPartBase:
+	case f.inParts():
 		status = "enter adds · ctrl+s saves · backspace removes last · tab moves"
 	case f.focus >= fCardBase && f.fields[f.focus].kind == core.FieldList:
 		status = "enter adds an entry · ctrl+s saves · tab or ↑ ↓ move"
@@ -883,29 +878,48 @@ func (m *Model) formBody(iw, avail int) []string {
 // line they compose, then the entries added so far, the last ones in view.
 func (m *Model) partsBody(iw, avail int) []string {
 	f := m.form
-	var lines, items []string
-	for _, i := range partIndexes(f.tab) {
-		lines = append(lines, m.renderCardField(i, iw)...)
-		if e, ok := f.errs[i]; ok {
-			lines = append(lines, hang(strings.Repeat(" ", 4)+m.th.warn.Render("✗ "), 6, e, m.th.warn, iw, 6)...)
+	n := listOfTab(f.tab)
+	var fixed, items []string
+	for i := range f.parts[n] {
+		fixed = append(fixed, m.renderPart(i, iw)...)
+		if e, ok := f.partErrs[n][i]; ok {
+			fixed = append(fixed, hang(strings.Repeat(" ", 4)+m.th.warn.Render("✗ "), 6, e, m.th.warn, iw, 6)...)
 		}
 	}
-	lines = append(lines, "  "+m.th.muted.Render("preview"))
+	fixed = append(fixed, "  "+m.th.muted.Render("preview"))
 	for _, w := range wrapParagraph(f.partsPreview(f.tab), iw-4) {
-		lines = append(lines, "    "+m.th.fg(m.th.p.Green).Render(w))
+		fixed = append(fixed, "    "+m.th.fg(m.th.p.Green).Render(w))
 	}
 	for _, c := range *f.listOf(f.tab.fields()[0]) {
-		items = append(items, hang(strings.Repeat(" ", 14)+m.th.muted.Render("• "), 16, c, m.th.text, iw, 16)...)
+		items = append(items, hang("  "+m.th.muted.Render("• "), 4, c, m.th.text, iw, 4)...)
 	}
-	return tailWindow(lines, items, avail, m.th.muted)
+	// The entries come first; when they do not fit the last ones show.
+	room := avail - len(fixed)
+	if room < 1 {
+		return fixed
+	}
+	if len(items) > room {
+		hidden := len(items) - (room - 1)
+		items = append([]string{m.th.muted.Render(fmt.Sprintf("  ↑ %d earlier", hidden))}, items[hidden:]...)
+	}
+	return append(items, fixed...)
+}
+
+// renderPart shows part i of the active guided tab.
+func (m *Model) renderPart(i, iw int) []string {
+	f := m.form
+	return m.renderCardLine(&f.parts[listOfTab(f.tab)][i], f.part == i, iw)
 }
 
 // renderCardField shows a format field: its prompt, the card's own word or
 // question, followed by the answer.
 func (m *Model) renderCardField(i, iw int) []string {
 	f := m.form
-	fld := *f.fieldAt(i)
-	focused := i == f.focus
+	return m.renderCardLine(&f.fields[i], i == f.focus && !f.inParts(), iw)
+}
+
+// renderCardLine shows a field of the card format or of an entry by parts.
+func (m *Model) renderCardLine(fld *formField, focused bool, iw int) []string {
 	marker := "  "
 	if focused {
 		marker = m.th.fg(m.th.p.Accent).Render("› ")

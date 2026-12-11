@@ -817,7 +817,7 @@ func (m *Model) viewBar() []keyHint {
 // replaces the description there is no external editor: the ctrl+e line goes
 // and enter no longer opens $EDITOR.
 func (m *Model) formHints() []keyHint {
-	if m.form == nil || !m.form.cardMode() {
+	if m.form == nil || !m.form.cardMode() && !m.form.inParts() {
 		return formKeys
 	}
 	var out []keyHint
@@ -827,6 +827,9 @@ func (m *Model) formHints() []keyHint {
 			continue
 		case "enter":
 			h.label = "save · add"
+			if m.form.inParts() {
+				h.label = "add entry"
+			}
 			h.help = "save the item, add a line on a list answer, add a criterion on acceptance, or open the tag selector on tags"
 		}
 		out = append(out, h)

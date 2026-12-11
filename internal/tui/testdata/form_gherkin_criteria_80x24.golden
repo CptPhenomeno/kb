@@ -6,6 +6,7 @@
 │ │  New item                                                    esc cancel  │ │
 │ │   Details  [Criteria]  Tests                        ctrl+← → switch tab  │ │
 │ │                                                                          │ │
+│ │    • Dato a token, quando it expires, allora 401                         │ │
 │ │    Dato: a valid token                                                   │ │
 │ │  › quando: it is used▌                                                   │ │
 │ │    allora:                                                               │ │
@@ -13,12 +14,11 @@
 │ │    ma:                                                                   │ │
 │ │    preview                                                               │ │
 │ │      Dato a valid token, quando it is used, allora …                     │ │
-│ │                • Dato a token, quando it expires, allora 401             │ │
 │ │                                                                          │ │
 │ │  enter adds · ctrl+s saves · backspace removes last · tab moves          │ │
 │ │                                                                          │ │
 │ ╰──────────────────────────────────────────────────────────────────────────╯ │
 ╰──────────────╯ ╰─────────────╯ ╰─────────────╯ ╰─────────────╯ ╰─────────────╯
 14:04  agent-auth  KB-4  test "refresh rotates the token" → failing             
-↑ ↓ field   ← → choice   ctrl+← ctrl+→ tab   ctrl+s save   enter save · add     
+↑ ↓ field   ← → choice   ctrl+← ctrl+→ tab   ctrl+s save   enter add entry      
 esc cancel                                                                      

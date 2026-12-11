@@ -18,9 +18,9 @@ func gherkinCards() CardsConfig {
 // active tab, by its field ID.
 func focusPart(t *testing.T, m *Model, id string) {
 	t.Helper()
-	for _, i := range m.form.tabFields(m.form.tab) {
-		if m.form.fieldAt(i).id == id {
-			m.form.focus = i
+	for i, p := range m.form.parts[listOfTab(m.form.tab)] {
+		if p.id == id {
+			m.form.part = i
 			return
 		}
 	}
@@ -64,7 +64,7 @@ func TestCriteriaTabAsksTheGherkinPartsAndSavesTheComposedLine(t *testing.T) {
 	if len(m.form.criteria) != 1 || m.form.criteria[0] != want {
 		t.Fatalf("criteria = %q, want %q", m.form.criteria, want)
 	}
-	if m.form.fieldAt(m.form.focus).id != "context" || m.form.fieldAt(m.form.focus).value != "" {
+	if m.form.current().id != "context" || m.form.current().value != "" {
 		t.Fatalf("parts not cleared, focus on the first:\n%s", screen(m))
 	}
 	// A part left half-typed is composed when saving, with the tests tab too.
@@ -106,13 +106,13 @@ func TestMissingRequiredPartShowsRequiredAndFocusesIt(t *testing.T) {
 	if len(m.form.criteria) != 0 {
 		t.Fatalf("incomplete entry added: %q", m.form.criteria)
 	}
-	if m.form.fieldAt(m.form.focus).id != "action" || !strings.Contains(screen(m), "required") {
+	if m.form.current().id != "action" || !strings.Contains(screen(m), "required") {
 		t.Fatalf("no error on the missing part:\n%s", screen(m))
 	}
 	// Saving from another tab with a half-typed entry reports it as well.
 	press(t, m, "ctrl+left")
 	press(t, m, "ctrl+s")
-	if m.form.tab != formCriteria || m.form.fieldAt(m.form.focus).id != "action" {
+	if m.form.tab != formCriteria || m.form.current().id != "action" {
 		t.Fatalf("save did not lead to the missing part:\n%s", screen(m))
 	}
 }
@@ -174,4 +174,51 @@ func TestGherkinEntryAt80x24(t *testing.T) {
 		t.Fatalf("bar or preview wrong:\n%s", s)
 	}
 	golden(t, "form_gherkin_criteria_80x24", screen(m))
+}
+
+func TestBottomBarOnAGherkinPartMatchesTheFormHint(t *testing.T) {
+	bar := func(m *Model) string {
+		lines := strings.Split(screen(m), "\n")
+		return strings.Join(lines[len(lines)-3:], "\n")
+	}
+	m := gherkinModel80(t)
+	if s := bar(m); strings.Contains(s, "enter save") || !strings.Contains(s, "enter add") || !strings.Contains(s, "ctrl+s save") {
+		t.Fatalf("bar on a part:\n%s", s)
+	}
+	if s := screen(m); !strings.Contains(s, "enter adds") {
+		t.Fatalf("form hint missing:\n%s", s)
+	}
+	press(t, m, "ctrl+left")
+	if s := bar(m); !strings.Contains(s, "enter save") {
+		t.Fatalf("details bar changed:\n%s", s)
+	}
+}
+
+func TestAddedEntriesSitAboveThePartsAlignedWithTheFields(t *testing.T) {
+	m := gherkinModel80(t)
+	for _, v := range []string{"one", "two"} {
+		fillPart(t, m, "context", v)
+		fillPart(t, m, "action", v)
+		fillPart(t, m, "outcome", v)
+		press(t, m, "enter")
+	}
+	lines := strings.Split(screen(m), "\n")
+	row := func(sub string) int {
+		for i, l := range lines {
+			if strings.Contains(l, sub) {
+				return i
+			}
+		}
+		t.Fatalf("%q missing:\n%s", sub, screen(m))
+		return -1
+	}
+	e1, e2, dato, prev := row("• Dato one"), row("• Dato two"), row("Dato:"), row("preview")
+	if !(e1 < e2 && e2 < dato && dato < prev) {
+		t.Fatalf("order wrong:\n%s", screen(m))
+	}
+	col := func(l, sub string) int { return len([]rune(l[:strings.Index(l, sub)])) }
+	if col(lines[e1], "•") != col(lines[dato], "Dato:") || col(lines[e2], "•") != col(lines[dato], "Dato:") {
+		t.Fatalf("entries not aligned with the fields:\n%s", screen(m))
+	}
+	golden(t, "form_gherkin_entries_80x24", screen(m))
 }
