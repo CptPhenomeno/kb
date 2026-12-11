@@ -3,8 +3,11 @@ package store
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/CptPhenomeno/kb/internal/core"
 )
 
 func TestCardsProjectWinsOverGlobalPerKey(t *testing.T) {
@@ -30,7 +33,7 @@ func TestCardsDefaultsWithoutSection(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		"cards.language": "it", "cards.epic": "epic-hypothesis", "cards.story": "user-story",
+		"cards.language": "it", "cards.epic": "epic-brief", "cards.story": "user-story",
 		"cards.task": "job-story", "cards.bug": "29119", "cards.subtask": "free",
 		"cards.criteria": "gherkin", "cards.tests": "gherkin",
 	}
@@ -124,5 +127,18 @@ func TestSetUserCardsKeyKeepsOtherPreferences(t *testing.T) {
 	p := LoadUserPrefs()
 	if p.Theme != "nord" || p.AutoMoveToDone == nil || *p.AutoMoveToDone {
 		t.Fatalf("prefs lost: %+v", p)
+	}
+}
+
+func TestCardsEpicHypothesisIsNoLongerAllowed(t *testing.T) {
+	automoveEnv(t)
+	path := filepath.Join(t.TempDir(), "config.toml")
+	writeFile(t, path, "[cards]\nepic = \"epic-hypothesis\"\n")
+	_, err := LoadConfig(path)
+	if err == nil || !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), "cards.epic") {
+		t.Fatalf("err = %v", err)
+	}
+	if slices.Contains(core.CardFormats(), "epic-hypothesis") {
+		t.Fatal("epic-hypothesis is still a format")
 	}
 }

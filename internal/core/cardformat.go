@@ -37,12 +37,12 @@ const (
 // Card format names: the single definition of the formats. The cards.* keys
 // of the configuration only choose among these.
 const (
-	FormatUserStory      = "user-story"
-	FormatJobStory       = "job-story"
-	FormatEpicHypothesis = "epic-hypothesis"
-	Format29119          = "29119"
-	FormatGherkin        = "gherkin"
-	FormatFree           = "free" // Its single field is used as is.
+	FormatUserStory = "user-story"
+	FormatJobStory  = "job-story"
+	FormatEpicBrief = "epic-brief"
+	Format29119     = "29119"
+	FormatGherkin   = "gherkin"
+	FormatFree      = "free" // Its single field is used as is.
 )
 
 // CardLanguages returns the card languages, the default first.
@@ -119,25 +119,16 @@ var cardFormats = map[string]formatDef{
 		},
 		compose: sentence(l("Quando %s, voglio %s, così da %s.", "When %s, I want to %s, so I can %s."), "situation", "motivation", "outcome"),
 	},
-	FormatEpicHypothesis: {
+	FormatEpicBrief: {
 		fields: []fieldDef{
-			{"customers", FieldText, true, l("destinatari", "customers"), nil},
-			{"need", FieldText, true, l("bisogno", "need"), nil},
-			{"solution", FieldText, true, l("soluzione", "solution"), nil},
-			{"what", FieldText, true, l("cosa", "what"), nil},
-			{"value", FieldText, true, l("valore", "value"), nil},
-			{"alternative", FieldText, true, l("alternativa", "alternative"), nil},
-			{"difference", FieldText, true, l("differenza", "difference"), nil},
-			{"outcomes", FieldList, true, l("Risultati attesi", "Business outcomes"), nil},
-			{"indicators", FieldList, true, l("Indicatori", "Leading indicators"), nil},
+			{"problem", FieldText, true, l("Problema", "Problem"), nil},
+			{"goal", FieldText, true, l("Obiettivo", "Goal"), nil},
+			{"outcomes", FieldList, true, l("Risultati attesi", "Expected outcomes"), nil},
 		},
-		compose: func(lang string, a map[string]string, labels map[string]string) string {
-			head := sentence(l(
-				"Per %s che %s, %s è %s che %s. A differenza di %s, %s.",
-				"For %s who %s, the %s is a %s that %s. Unlike %s, our solution %s.",
-			), "customers", "need", "solution", "what", "value", "alternative", "difference")(lang, a, nil)
-			return head + "\n\n" + labels["outcomes"] + "\n" + bulleted(entries(a["outcomes"])) +
-				"\n\n" + labels["indicators"] + "\n" + bulleted(entries(a["indicators"]))
+		compose: func(_ string, a map[string]string, labels map[string]string) string {
+			return labels["problem"] + "\n" + a["problem"] +
+				"\n\n" + labels["goal"] + "\n" + a["goal"] +
+				"\n\n" + labels["outcomes"] + "\n" + bulleted(entries(a["outcomes"]))
 		},
 	},
 	Format29119: {
@@ -266,9 +257,10 @@ func ComposeCard(format, lang string, answers map[string]string) (string, error)
 	return text, nil
 }
 
-// keywords holds, by "format/id", the word of the card that precedes a field
-// where it differs from the label. Other text fields use their label, and
-// lists and choices keep their heading.
+// keywords holds, by "format/id", the prompt of a field where it differs from
+// the label: the card's own word that precedes it, or a question for the bug
+// fields. Other text fields use their label, and lists and choices keep their
+// heading.
 var keywords = map[string]map[string]string{
 	"user-story/role":    l("Come:", "As a:"),
 	"user-story/goal":    l("voglio:", "I want:"),
@@ -278,13 +270,13 @@ var keywords = map[string]map[string]string{
 	"job-story/motivation": l("voglio:", "I want to:"),
 	"job-story/outcome":    l("così da:", "so I can:"),
 
-	"epic-hypothesis/customers":   l("Per:", "For:"),
-	"epic-hypothesis/need":        l("che:", "who:"),
-	"epic-hypothesis/solution":    l("la soluzione:", "the solution:"),
-	"epic-hypothesis/what":        l("è:", "is a:"),
-	"epic-hypothesis/value":       l("che:", "that:"),
-	"epic-hypothesis/alternative": l("A differenza di:", "Unlike:"),
-	"epic-hypothesis/difference":  l("la nostra soluzione:", "our solution:"),
+	// The bug fields are the one exception: they are asked as questions.
+	"29119/summary":     l("Qual è il problema?", "What is the problem?"),
+	"29119/environment": l("Dove l'hai rilevato?", "Where did you find it?"),
+	"29119/steps":       l("Come si riproduce?", "How do you reproduce it?"),
+	"29119/expected":    l("Cosa ti aspettavi?", "What did you expect?"),
+	"29119/actual":      l("Cosa è successo invece?", "What happened instead?"),
+	"29119/severity":    l("Quanto è grave?", "How serious is it?"),
 }
 
 // fieldPrompt returns what is shown before the user types a field.

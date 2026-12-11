@@ -79,3 +79,26 @@ func TestComposeFreeAsIs(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestComposeEpicBriefItalian(t *testing.T) {
+	got, err := core.ComposeCard("epic-brief", "it", map[string]string{
+		"problem": "p", "goal": "g", "outcomes": "uno\ndue", "notes": "n",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "Problema\np\n\nObiettivo\ng\n\nRisultati attesi\n- uno\n- due\n\nNote\nn"
+	if got != want {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}
+
+func TestComposeEpicBriefEnglishHeadings(t *testing.T) {
+	got, err := core.ComposeCard("epic-brief", "en", map[string]string{"problem": "p", "goal": "g", "outcomes": "a"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "Problem\np\n\nGoal\ng\n\nExpected outcomes\n- a"; got != want {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}

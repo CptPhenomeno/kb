@@ -27,7 +27,7 @@ func TestCardsKeysTakeFormatsAndLanguagesFromCore(t *testing.T) {
 
 func TestCardsKeysKeepTheSpecSubsets(t *testing.T) {
 	want := map[string][]string{
-		"cards.epic":     {"epic-hypothesis", "free"},
+		"cards.epic":     {"epic-brief", "free"},
 		"cards.story":    {"user-story", "job-story", "free"},
 		"cards.task":     {"job-story", "user-story", "free"},
 		"cards.bug":      {"29119", "free"},

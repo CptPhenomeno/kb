@@ -47,11 +47,11 @@ func TestPromptUserStoryEnglish(t *testing.T) {
 
 func TestPromptsAreTheWordsBeforeEachField(t *testing.T) {
 	want := map[string]map[string][]string{
-		"user-story":      {"it": {"Come:", "voglio:", "così che:", "Note:"}, "en": {"As a:", "I want:", "so that:", "Notes:"}},
-		"job-story":       {"it": {"Quando:", "voglio:", "così da:", "Note:"}, "en": {"When:", "I want to:", "so I can:", "Notes:"}},
-		"epic-hypothesis": {"it": {"Per:", "che:", "la soluzione:", "è:", "che:", "A differenza di:", "la nostra soluzione:", "Risultati attesi", "Indicatori", "Note:"}, "en": {"For:", "who:", "the solution:", "is a:", "that:", "Unlike:", "our solution:", "Business outcomes", "Leading indicators", "Notes:"}},
-		"29119":           {"it": {"Sommario:", "Ambiente:", "Passi per riprodurre", "Risultato atteso:", "Risultato effettivo:", "Gravità", "Note:"}, "en": {"Summary:", "Environment:", "Steps to reproduce", "Expected result:", "Actual result:", "Severity", "Notes:"}},
-		"gherkin":         {"it": {"Dato:", "quando:", "allora:", "e:", "ma:"}, "en": {"Given:", "when:", "then:", "and:", "but:"}},
+		"user-story": {"it": {"Come:", "voglio:", "così che:", "Note:"}, "en": {"As a:", "I want:", "so that:", "Notes:"}},
+		"job-story":  {"it": {"Quando:", "voglio:", "così da:", "Note:"}, "en": {"When:", "I want to:", "so I can:", "Notes:"}},
+		"epic-brief": {"it": {"Problema:", "Obiettivo:", "Risultati attesi", "Note:"}, "en": {"Problem:", "Goal:", "Expected outcomes", "Notes:"}},
+		"29119":      {"it": {"Qual è il problema?", "Dove l'hai rilevato?", "Come si riproduce?", "Cosa ti aspettavi?", "Cosa è successo invece?", "Quanto è grave?", "Note:"}, "en": {"What is the problem?", "Where did you find it?", "How do you reproduce it?", "What did you expect?", "What happened instead?", "How serious is it?", "Notes:"}},
+		"gherkin":    {"it": {"Dato:", "quando:", "allora:", "e:", "ma:"}, "en": {"Given:", "when:", "then:", "and:", "but:"}},
 	}
 	for format, byLang := range want {
 		for lang, prompts := range byLang {

@@ -35,7 +35,7 @@ func formatKey(name string, formats ...string) CardsKey {
 // come from core; each key only states which of them it allows.
 var CardsKeys = []CardsKey{
 	{"cards.language", core.CardLanguages()},
-	formatKey("cards.epic", core.FormatEpicHypothesis, core.FormatFree),
+	formatKey("cards.epic", core.FormatEpicBrief, core.FormatFree),
 	formatKey("cards.story", core.FormatUserStory, core.FormatJobStory, core.FormatFree),
 	formatKey("cards.task", core.FormatJobStory, core.FormatUserStory, core.FormatFree),
 	formatKey("cards.bug", core.Format29119, core.FormatFree),

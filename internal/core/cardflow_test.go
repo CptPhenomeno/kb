@@ -11,7 +11,7 @@ func flowSetup() core.CardSetup {
 	return core.CardSetup{
 		Language: core.LangIT,
 		Formats: map[core.Type]string{
-			core.TypeEpic: "epic-hypothesis", core.TypeStory: "user-story", core.TypeTask: "job-story",
+			core.TypeEpic: "epic-brief", core.TypeStory: "user-story", core.TypeTask: "job-story",
 			core.TypeBug: "29119", core.TypeSubtask: "free",
 		},
 		Criteria: "gherkin", Tests: "gherkin",
