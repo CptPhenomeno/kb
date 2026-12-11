@@ -23,6 +23,10 @@ type UserPrefs struct {
 	// AutoMoveToDone is the default for boards that do not set it; nil
 	// means not set. Read and validated by ResolveAutoMoveToDone.
 	AutoMoveToDone *bool `toml:"auto_move_to_done,omitempty"`
+
+	// Cards holds the [cards] section keyed by full name ("cards.language");
+	// it is written as the [cards] table. Validated by ResolveCards.
+	Cards map[string]string `toml:"-"`
 }
 
 // Counter is the lane counter mode: "points", or "cards" for a missing or
@@ -55,10 +59,19 @@ func LoadUserPrefs() UserPrefs {
 	// (ResolveAutoMoveToDone reports it).
 	raw := struct {
 		UserPrefs
-		AutoMoveToDone any `toml:"auto_move_to_done"`
+		AutoMoveToDone any            `toml:"auto_move_to_done"`
+		Cards          map[string]any `toml:"cards"`
 	}{}
 	_, _ = toml.DecodeFile(path, &raw)
 	p = raw.UserPrefs
+	for k, v := range raw.Cards {
+		if s, ok := v.(string); ok {
+			if p.Cards == nil {
+				p.Cards = map[string]string{}
+			}
+			p.Cards["cards."+k] = s
+		}
+	}
 	if b, ok := raw.AutoMoveToDone.(bool); ok {
 		p.AutoMoveToDone = &b
 	}
@@ -76,7 +89,17 @@ func SaveUserPrefs(p UserPrefs) error {
 	}
 	var buf bytes.Buffer
 	buf.WriteString("# kb user preferences (not tied to a project).\n")
-	if err := toml.NewEncoder(&buf).Encode(p); err != nil {
+	out := struct {
+		UserPrefs
+		Cards map[string]string `toml:"cards,omitempty"`
+	}{UserPrefs: p}
+	if len(p.Cards) > 0 {
+		out.Cards = map[string]string{}
+		for k, v := range p.Cards {
+			out.Cards[cardsShortName(k)] = v
+		}
+	}
+	if err := toml.NewEncoder(&buf).Encode(out); err != nil {
 		return err
 	}
 	return os.WriteFile(path, buf.Bytes(), 0o644)
