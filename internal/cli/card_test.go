@@ -124,3 +124,11 @@ func TestCardWithoutTerminalIsAUsageError(t *testing.T) {
 		t.Fatalf("exit %d stderr %q", code, errOut)
 	}
 }
+
+func TestCardBugSeverityPromptShowsTheMediumDefault(t *testing.T) {
+	e := cardEnv(t)
+	out, errOut, _ := e.card(answers("bug", "", "Crash", "s", "e", "one", "", "x", "y", ""))
+	if out += errOut; !strings.Contains(out, "[media]") {
+		t.Fatalf("severity default not shown:\n%s", out)
+	}
+}

@@ -26,6 +26,9 @@ type Field struct {
 	Kind     FieldKind // How the answer is given.
 	Required bool      // False for optional parts such as notes.
 	Options  []string  // Allowed values for FieldChoice, in the language.
+	// Default is the value an empty answer takes, for FieldChoice only: the
+	// middle option, so severity defaults to "media"/"medium".
+	Default string
 }
 
 // Card languages.
@@ -216,6 +219,9 @@ func CardFields(format, lang string) ([]Field, error) {
 	for i, d := range defs {
 		out[i] = Field{ID: d.id, Label: d.label[lang], Kind: d.kind, Required: d.required, Options: d.options[lang],
 			Prompt: fieldPrompt(format, lang, d)}
+		if opts := d.options[lang]; d.kind == FieldChoice && len(opts) > 0 {
+			out[i].Default = opts[len(opts)/2]
+		}
 	}
 	return out, nil
 }

@@ -129,7 +129,7 @@ func (f *formState) syncCard() {
 		if fd.Kind == core.FieldChoice {
 			ff.choices = fd.Options
 			if !slices.Contains(fd.Options, ff.value) {
-				ff.value = fd.Options[len(fd.Options)/2] // a middle default, like priority
+				ff.value = fd.Default
 			}
 		}
 		f.fields = append(f.fields, ff)

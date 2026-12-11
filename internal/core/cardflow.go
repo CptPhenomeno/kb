@@ -359,7 +359,7 @@ func splitList(v string) []string {
 // that precedes it. The prefix names the entry of a list, such as
 // "Test 1 \u2014 ".
 func fieldQuestion(id string, fd Field, prefix string) CardQuestion {
-	q := CardQuestion{ID: id, Text: prefix + fd.Prompt, Kind: CardText, Optional: !fd.Required}
+	q := CardQuestion{ID: id, Text: prefix + fd.Prompt, Kind: CardText, Optional: !fd.Required, Default: fd.Default}
 	switch fd.Kind {
 	case FieldList:
 		q.Kind = CardList

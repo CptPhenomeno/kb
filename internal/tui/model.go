@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -812,6 +813,15 @@ func (m *Model) viewBar() []keyHint {
 }
 
 // commandBar renders the key hints of the current view, wrapped to width.
+// formHints are the keys of the command bar in the form: without ctrl+e where
+// a card format replaces the description, since the key does nothing there.
+func (m *Model) formHints() []keyHint {
+	if !m.form.cardMode() {
+		return formKeys
+	}
+	return slices.DeleteFunc(slices.Clone(formKeys), func(h keyHint) bool { return h.key == "ctrl+e" })
+}
+
 func (m *Model) commandBar() []string {
 	viewHints := m.viewBar()
 	hints := viewHints
@@ -844,7 +854,7 @@ func (m *Model) commandBar() []string {
 	case m.form != nil && m.form.picker != nil:
 		hints = tagSelectorKeys
 	case m.form != nil:
-		hints = formKeys
+		hints = m.formHints()
 	case m.sort != nil:
 		hints = sortKeys
 	case m.detailOpen && !m.popupOpen():

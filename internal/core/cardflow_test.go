@@ -120,3 +120,24 @@ func TestFlowSameAnswersSameDraft(t *testing.T) {
 		t.Fatalf("draft = %+v", d1)
 	}
 }
+
+func TestSeverityQuestionDefaultsToMedium(t *testing.T) {
+	for lang, want := range map[string]string{core.LangIT: "media", core.LangEN: "medium"} {
+		setup := flowSetup()
+		setup.Language = lang
+		a := map[string]string{"type": "bug", "parent": "", "title": "Crash", "field.summary": "s",
+			"field.environment": "e", "field.steps": "one", "field.expected": "x", "field.actual": "y"}
+		st, err := core.NextCardStep(setup, a)
+		if err != nil || st.Question == nil || st.Question.ID != "field.severity" {
+			t.Fatalf("%s: step %+v, %v", lang, st, err)
+		}
+		if st.Question.Default != want {
+			t.Fatalf("%s: default = %q, want %q", lang, st.Question.Default, want)
+		}
+		a["field.severity"] = ""
+		st, err = core.NextCardStep(setup, a)
+		if err != nil || (st.Question != nil && st.Question.ID == "field.severity") {
+			t.Fatalf("%s: an empty answer must take the default: %+v, %v", lang, st, err)
+		}
+	}
+}

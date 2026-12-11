@@ -255,3 +255,26 @@ func TestEditFormKeepsTheFreeDescription(t *testing.T) {
 		t.Fatalf("edit form changed:\n%s", s)
 	}
 }
+
+func TestEditorHintOnlyWhereCtrlEWorks(t *testing.T) {
+	bar := func(m *Model) string {
+		lines := strings.Split(screen(m), "\n")
+		return strings.Join(lines[len(lines)-3:], "\n")
+	}
+	m := newModelWith(t, sampleBoard(), 160, 48, withCards(defaultCards()))
+	press(t, m, "n")
+	if strings.Contains(bar(m), "ctrl+e") {
+		t.Fatalf("ctrl+e hint shown with a card format:\n%s", bar(m))
+	}
+	m.form.focus = fType
+	press(t, m, "right", "right", "right", "right") // subtask: free
+	if !strings.Contains(bar(m), "ctrl+e") {
+		t.Fatalf("ctrl+e hint missing for the free format:\n%s", bar(m))
+	}
+	press(t, m, "esc")
+	selectID(t, m, "KB-4")
+	press(t, m, "e")
+	if !strings.Contains(bar(m), "ctrl+e") {
+		t.Fatalf("ctrl+e hint missing in the edit form:\n%s", bar(m))
+	}
+}
