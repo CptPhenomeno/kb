@@ -18,12 +18,12 @@ func sample() (*core.Snapshot, []*core.Item) {
 
 func TestCSVRoundTripsThroughRFC4180Reader(t *testing.T) {
 	snap, items := sample()
-	out := CSV(snap, items)
+	out := CSV(snap, items, Options{})
 	rows, err := csv.NewReader(strings.NewReader(out)).ReadAll()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 3 || strings.Join(rows[0], "|") != "Issue Id|Issue Type|Summary|Status|Priority|Parent Id|Story Points" {
+	if len(rows) != 3 || strings.Join(rows[0], "|") != "Issue Id|Issue Type|Summary|Status|Priority|Parent Id|Story Points|Description" {
 		t.Fatalf("rows = %q", rows)
 	}
 	if rows[2][2] != "Needs, \"quotes\"\nand a newline" || rows[2][0] != "KB-2" {
@@ -61,7 +61,7 @@ func hierarchy() (*core.Snapshot, []*core.Item) {
 // placement returns "Issue Type/Parent Id" by card ID.
 func placement(t *testing.T, snap *core.Snapshot, cards []*core.Item) map[string]string {
 	t.Helper()
-	rows, err := csv.NewReader(strings.NewReader(CSV(snap, cards))).ReadAll()
+	rows, err := csv.NewReader(strings.NewReader(CSV(snap, cards, Options{}))).ReadAll()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestCSVNeverWritesAParentlessSubTask(t *testing.T) {
 // table exports cards and returns the header and the rows by Issue Id.
 func table(t *testing.T, snap *core.Snapshot, cards []*core.Item) ([]string, map[string][]string) {
 	t.Helper()
-	rows, err := csv.NewReader(strings.NewReader(CSV(snap, cards))).ReadAll()
+	rows, err := csv.NewReader(strings.NewReader(CSV(snap, cards, Options{}))).ReadAll()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,5 +235,101 @@ func TestCSVLinksOutsideTheExportAreOmitted(t *testing.T) {
 	h, rows := table(t, snap, items[:1])
 	if g := cols(h, rows["A"], `Link "Blocks"`); len(g) != 0 {
 		t.Fatalf("blocks = %q", g)
+	}
+}
+
+// description returns the Description cell of the card with the given ID.
+func description(t *testing.T, items []*core.Item, id string, lang string) string {
+	t.Helper()
+	snap := core.NewSnapshot(items, nil)
+	rows, err := csv.NewReader(strings.NewReader(CSV(snap, items, Options{Language: lang}))).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	col := -1
+	for i, h := range rows[0] {
+		if h == "Description" {
+			col = i
+		}
+	}
+	if col < 0 {
+		t.Fatalf("no Description column: %q", rows[0])
+	}
+	for _, r := range rows[1:] {
+		if r[0] == id {
+			return r[col]
+		}
+	}
+	t.Fatalf("no row for %s", id)
+	return ""
+}
+
+func TestDescriptionListsDoneAndTodoCriteria(t *testing.T) {
+	items := []*core.Item{{ID: "S", Type: core.TypeStory, Title: "S", Description: "Text *as is*",
+		Acceptance: []core.Criterion{{Text: "one", Done: true}, {Text: "two"}}}}
+	want := "Text *as is*\n\nh3. Criteri di accettazione\n* (/) one\n* (x) two"
+	if got := description(t, items, "S", "it"); got != want {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}
+
+func TestDescriptionListsTestsWithState(t *testing.T) {
+	items := []*core.Item{{ID: "T", Type: core.TypeTask, Title: "T",
+		Tests: []core.Test{{Name: "rejects", State: core.TestFailing}, {Name: "ok", State: core.TestPassing}, {Name: "later"}}}}
+	want := "h3. Test\n* rejects: failing\n* ok: passing\n* later: pending"
+	if got := description(t, items, "T", "it"); got != want {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}
+
+func TestDescriptionOfSubTaskListsItsSubtasks(t *testing.T) {
+	items := []*core.Item{
+		{ID: "S", Type: core.TypeStory, Title: "S"},
+		{ID: "T", Type: core.TypeTask, Title: "T", Parent: "S"},
+		{ID: "A", Type: core.TypeSubtask, Title: "First", Parent: "T", Status: core.StatusDone},
+		{ID: "B", Type: core.TypeSubtask, Title: "Second", Parent: "T", Status: core.StatusTodo},
+	}
+	want := "h3. Subtask\n* First: " + core.StatusDone.Label() + "\n* Second: " + core.StatusTodo.Label()
+	if got := description(t, items, "T", "it"); got != want {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}
+
+func TestDescriptionOfStorylessTaskListsItsSubtasks(t *testing.T) {
+	items := []*core.Item{
+		{ID: "T", Type: core.TypeTask, Title: "T"},
+		{ID: "A", Type: core.TypeSubtask, Title: "First", Parent: "T"},
+	}
+	if got := description(t, items, "T", "it"); !strings.Contains(got, "h3. Subtask\n* First: ") {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestDescriptionListsSpecAndLinks(t *testing.T) {
+	items := []*core.Item{{ID: "T", Type: core.TypeTask, Title: "T", Spec: "SPEC.md", Links: []string{"https://x.y"}}}
+	want := "h3. Riferimenti\n* SPEC.md\n* https://x.y"
+	if got := description(t, items, "T", "it"); got != want {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}
+
+func TestDescriptionWithoutSectionsIsTheCardText(t *testing.T) {
+	items := []*core.Item{{ID: "T", Type: core.TypeTask, Title: "T", Description: "Just text"}}
+	if got := description(t, items, "T", "it"); got != "Just text" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestDescriptionHeadingsFollowTheLanguage(t *testing.T) {
+	items := []*core.Item{
+		{ID: "T", Type: core.TypeTask, Title: "T", Spec: "s", Acceptance: []core.Criterion{{Text: "c"}},
+			Tests: []core.Test{{Name: "t"}}},
+		{ID: "A", Type: core.TypeSubtask, Title: "A", Parent: "T"},
+	}
+	got := description(t, items, "T", "en")
+	for _, h := range []string{"h3. Acceptance criteria", "h3. Tests", "h3. Subtasks", "h3. References"} {
+		if !strings.Contains(got, h) {
+			t.Fatalf("missing %q in %q", h, got)
+		}
 	}
 }

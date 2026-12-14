@@ -97,6 +97,13 @@ func Markdown(snap *core.Snapshot, cards []*core.Item) string {
 	return b.String()
 }
 
+// Options carries what the renderers cannot read from the board.
+type Options struct {
+	// Language is the card language (cards.language) that names the sections
+	// of the CSV description; "" means the default, Italian.
+	Language string
+}
+
 // csvColumn is one CSV column group: its header and how to fill it for a
 // card. A group is repeated when a card can have several values (labels,
 // links): values returns every value of the card, and the group is written as
@@ -117,6 +124,7 @@ type csvContext struct {
 	selected map[string]bool
 	jiraType string
 	parentID string
+	opts     Options
 }
 
 // one wraps a value-per-card function as a fixed single column.
@@ -138,6 +146,7 @@ var csvColumns = []csvColumn{
 		}
 		return strconv.Itoa(it.Points)
 	}),
+	one("Description", describe),
 	{"Labels", false, func(_ *csvContext, it *core.Item) []string {
 		out := make([]string, len(it.Tags))
 		for i, t := range it.Tags {
@@ -213,7 +222,7 @@ func placeInJira(c *csvContext, it *core.Item) (jiraType, parentID string, ok bo
 // with commas, quotes or line breaks quoted): the header and one row per
 // card that has its own Jira issue, in the order given. snap resolves the
 // parents; cards is the exported set, so a parent outside it is left empty.
-func CSV(snap *core.Snapshot, cards []*core.Item) string {
+func CSV(snap *core.Snapshot, cards []*core.Item, opts Options) string {
 	selected := make(map[string]bool, len(cards))
 	for _, it := range cards {
 		selected[it.ID] = true
@@ -222,7 +231,7 @@ func CSV(snap *core.Snapshot, cards []*core.Item) string {
 	var values [][][]string
 	width := make([]int, len(csvColumns))
 	for _, it := range cards {
-		ctx := &csvContext{snap: snap, selected: selected}
+		ctx := &csvContext{snap: snap, selected: selected, opts: opts}
 		var ok bool
 		if ctx.jiraType, ctx.parentID, ok = placeInJira(ctx, it); !ok {
 			continue
@@ -261,4 +270,57 @@ func CSV(snap *core.Snapshot, cards []*core.Item) string {
 	}
 	w.Flush()
 	return b.String()
+}
+
+// sectionHeadings are the description section titles by card language.
+var sectionHeadings = map[string][4]string{
+	core.LangIT: {"Criteri di accettazione", "Test", "Subtask", "Riferimenti"},
+	core.LangEN: {"Acceptance criteria", "Tests", "Subtasks", "References"},
+}
+
+// describe is the card text as is, followed by the non-empty sections in
+// Jira wiki syntax, each one a h3. heading and a bulleted list. The text and
+// the sections are separated by one blank line.
+func describe(c *csvContext, it *core.Item) string {
+	heads, ok := sectionHeadings[c.opts.Language]
+	if !ok {
+		heads = sectionHeadings[core.LangIT]
+	}
+	var parts []string
+	if it.Description != "" {
+		parts = append(parts, it.Description)
+	}
+	section := func(title string, bullets []string) {
+		if len(bullets) > 0 {
+			parts = append(parts, "h3. "+title+"\n* "+strings.Join(bullets, "\n* "))
+		}
+	}
+	var criteria, tests, subtasks, refs []string
+	for _, a := range it.Acceptance {
+		mark := "(x)"
+		if a.Done {
+			mark = "(/)"
+		}
+		criteria = append(criteria, mark+" "+a.Text)
+	}
+	for _, t := range it.Tests {
+		tests = append(tests, t.Name+": "+t.State.String())
+	}
+	// A subtask of a task has no row of its own: it is listed here.
+	if it.Type == core.TypeTask {
+		for _, ch := range c.snap.Children(it.ID) {
+			if ch.Type == core.TypeSubtask {
+				subtasks = append(subtasks, ch.Title+": "+ch.Status.Label())
+			}
+		}
+	}
+	if it.Spec != "" {
+		refs = append(refs, it.Spec)
+	}
+	refs = append(refs, it.Links...)
+	section(heads[0], criteria)
+	section(heads[1], tests)
+	section(heads[2], subtasks)
+	section(heads[3], refs)
+	return strings.Join(parts, "\n\n")
 }

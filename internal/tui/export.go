@@ -104,7 +104,11 @@ func (m *Model) runExport() {
 	cards := m.snap.Items()
 	body := export.Markdown(m.snap, cards)
 	if e.format == exportCSV {
-		body = export.CSV(m.snap, cards)
+		var opts export.Options
+		if m.opts.Cards != nil {
+			opts.Language = m.opts.Cards().Language
+		}
+		body = export.CSV(m.snap, cards, opts)
 	}
 	path := m.exportTarget()
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {

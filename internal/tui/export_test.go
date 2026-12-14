@@ -71,7 +71,7 @@ func TestExportCSVProposesRootFile(t *testing.T) {
 	}
 	press(t, m, "enter")
 	got, err := os.ReadFile(filepath.Join(root, "kb-export.csv"))
-	if err != nil || string(got) != export.CSV(m.snap, m.snap.Items()) {
+	if err != nil || string(got) != export.CSV(m.snap, m.snap.Items(), export.Options{}) {
 		t.Fatalf("csv not written as the renderer: %v", err)
 	}
 }

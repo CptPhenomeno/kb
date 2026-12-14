@@ -9,6 +9,7 @@ import (
 
 	"github.com/CptPhenomeno/kb/internal/core"
 	"github.com/CptPhenomeno/kb/internal/export"
+	"github.com/CptPhenomeno/kb/internal/store"
 )
 
 func (c *cli) exportCmd() *cobra.Command {
@@ -61,7 +62,11 @@ epic. In markdown the columns list the exported cards in their real column.`,
 				}
 				body := export.Markdown(snap, cards)
 				if asCSV {
-					body = export.CSV(snap, cards)
+					cardsCfg, err := store.ResolveCards(s.Config)
+					if err != nil {
+						return err
+					}
+					body = export.CSV(snap, cards, export.Options{Language: cardsCfg["cards.language"].Value})
 				}
 				if out == "-" || (asCSV && out == "") {
 					_, err := fmt.Fprint(c.app.Stdout, body)
