@@ -19,9 +19,12 @@ func (b *boardState) matches(m *Model, it *core.Item) bool {
 	return b.types[it.Type] && b.matchesExceptType(m, it)
 }
 
-// matchesExceptType applies every filter but the types: the Tree view shows
+// matchesExceptType applies every filter but the types (the statuses do apply): the Tree view shows
 // all types, so the hierarchy stays whole.
 func (b *boardState) matchesExceptType(m *Model, it *core.Item) bool {
+	if b.hiddenStatus[it.Status] {
+		return false
+	}
 	if b.onlyBlocked {
 		if blocked, _ := core.Blockers(m.snap, it.ID); !blocked {
 			return false
@@ -50,6 +53,9 @@ func (b *boardState) filterLabel() string {
 	case len(types) == 0:
 		parts[0] = "no types"
 	}
+	if hidden := b.hiddenStatuses(); len(hidden) > 0 {
+		parts = append(parts, "not in "+strings.Join(hidden, ", "))
+	}
 	if b.onlyBlocked {
 		parts = append(parts, "blocked")
 	}
@@ -62,30 +68,69 @@ func (b *boardState) filterLabel() string {
 	return "showing " + strings.Join(parts, " · ") + " · " + b.sort.label()
 }
 
-// filterRows are the rows of the filter popup, in order.
-var filterRows = []string{"epic", "story", "task", "bug", "subtask", "only blocked", "only stale"}
-
-func (b *boardState) rowOn(i int) bool {
-	switch {
-	case i < len(core.Types()):
-		return b.types[[]core.Type{core.TypeEpic, core.TypeStory, core.TypeTask, core.TypeBug, core.TypeSubtask}[i]]
-	case i == 5:
-		return b.onlyBlocked
-	default:
-		return b.onlyStale
-	}
+// filterRow is one row of the filter popup. Rows of the same group are
+// listed together; a blank line separates groups.
+type filterRow struct {
+	label  string
+	group  int
+	on     func(b *boardState) bool
+	toggle func(b *boardState)
 }
 
-func (b *boardState) toggleRow(i int) {
-	switch {
-	case i < 5:
-		t := []core.Type{core.TypeEpic, core.TypeStory, core.TypeTask, core.TypeBug, core.TypeSubtask}[i]
-		b.types[t] = !b.types[t]
-	case i == 5:
-		b.onlyBlocked = !b.onlyBlocked
-	default:
-		b.onlyStale = !b.onlyStale
+// filterRows are the rows of the filter popup, in order: one per type, one
+// per status, then the blocked and stale switches.
+var filterRows = buildFilterRows()
+
+func buildFilterRows() []filterRow {
+	var rows []filterRow
+	for _, t := range []core.Type{core.TypeEpic, core.TypeStory, core.TypeTask, core.TypeBug, core.TypeSubtask} {
+		rows = append(rows, filterRow{
+			label:  t.String(),
+			group:  0,
+			on:     func(b *boardState) bool { return b.types[t] },
+			toggle: func(b *boardState) { b.types[t] = !b.types[t] },
+		})
 	}
+	for _, st := range core.Statuses() {
+		rows = append(rows, filterRow{
+			label:  st.Label(),
+			group:  1,
+			on:     func(b *boardState) bool { return !b.hiddenStatus[st] },
+			toggle: func(b *boardState) { b.hiddenStatus[st] = !b.hiddenStatus[st] },
+		})
+	}
+	return append(rows,
+		filterRow{"only blocked", 2, func(b *boardState) bool { return b.onlyBlocked }, func(b *boardState) { b.onlyBlocked = !b.onlyBlocked }},
+		filterRow{"only stale", 2, func(b *boardState) bool { return b.onlyStale }, func(b *boardState) { b.onlyStale = !b.onlyStale }},
+	)
+}
+
+func (b *boardState) rowOn(i int) bool { return filterRows[i].on(b) }
+
+func (b *boardState) toggleRow(i int) { filterRows[i].toggle(b) }
+
+// hiddenStatuses are the labels of the statuses turned off, in board order.
+func (b *boardState) hiddenStatuses() []string {
+	var out []string
+	for _, st := range core.Statuses() {
+		if b.hiddenStatus[st] {
+			out = append(out, st.Label())
+		}
+	}
+	return out
+}
+
+// nearestVisibleColumn is the shown column closest to col, the right one
+// when two are equally near; col itself when every column is hidden.
+func (b *boardState) nearestVisibleColumn(col int) int {
+	for d := 0; d < len(b.hiddenStatus); d++ {
+		for _, c := range []int{col + d, col - d} {
+			if c >= 0 && c < len(b.hiddenStatus) && !b.hiddenStatus[c] {
+				return c
+			}
+		}
+	}
+	return col
 }
 
 // filterKey handles a key while the filter popup is open. Filters apply
@@ -152,14 +197,14 @@ func (m *Model) renderFilter() string {
 		"",
 	}
 	for i, row := range filterRows {
-		if i == 5 {
+		if i > 0 && row.group != filterRows[i-1].group {
 			lines = append(lines, "")
 		}
 		box := "[ ]"
 		if m.board.rowOn(i) {
 			box = "[x]"
 		}
-		line := box + " " + row
+		line := box + " " + row.label
 		if i == m.board.filterCursor {
 			lines = append(lines, m.th.fg(m.th.p.Accent).Render("› ")+m.th.fg(m.th.p.Accent).Bold(true).Render(line))
 		} else {

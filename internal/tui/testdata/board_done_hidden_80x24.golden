@@ -1,0 +1,24 @@
+ kb  api-gateway   Board  Tree  Activity   sh… 10 cards  1 agent active  1 stale
+╭──────────────────╮ ╭─────────────────╮ ╭─────────────────╮ ╭─────────────────╮
+│ Backlog        1 │ │ To do         4 │ │ In progress   4 │ │ Review        1 │
+│ ╭──────────────╮ │ │ ╭─────────────╮ │ │ ╭─────────────╮ │ │ ╭─────────────╮ │
+│ │ KB-15  ▲ 3pt │ │ │ │ KB-5 ▲▲ 1pt │ │ │ │ KB-1  ▲ 6pt │ │ │ │ KB-3 ▲▲ 3pt │ │
+│ │ Load test    │ │ │ │ Expired     │ │ │ │ Authenticat │ │ │ │ Validate    │ │
+│ │ the gateway… │ │ │ │ token …     │ │ │ │ ion         │ │ │ │ token in …  │ │
+│ ╰──────────────╯ │ │ │ 0/1         │ │ │ │ 0/1 done    │ │ │ │ ● REFACTOR  │ │
+│                  │ │ ╰─────────────╯ │ │ ╰─────────────╯ │ │ │ 3/3         │ │
+│                  │ │ ╭─────────────╮ │ │ ╭─────────────╮ │ │ │ agent-auth  │ │
+│                  │ │ │ KB-6  ▲ 6pt │ │ │ │ KB-2  ▲ 6pt │ │ │ ╰─────────────╯ │
+│                  │ │ │ API keys    │ │ │ │ Token login │ │ │                 │
+│                  │ │ │ per tenant  │ │ │ │ 0/3 done    │ │ │                 │
+│                  │ │ │ 0/2 done    │ │ │ ╰─────────────╯ │ │                 │
+│                  │ │ ╰─────────────╯ │ │ ╭─────────────╮ │ │                 │
+│                  │ │ ╭─────────────╮ │ │ │ KB-4 ▲▲ 2pt │ │ │                 │
+│                  │ │ │ KB-7 ▲▲ 3pt │ │ │ │ Token       │ │ │                 │
+│                  │ │ │ Key storage │ │ │ │ refresh     │ │ │                 │
+│                  │ │ │ schema      │ │ │ │ ● RED 0/2   │ │ │                 │
+│                  │ │    ↓ 2 more     │ │    ↓ 2 more     │ │                 │
+╰──────────────────╯ ╰─────────────────╯ ╰─────────────────╯ ╰─────────────────╯
+14:04  agent-auth  KB-4  test "refresh rotates the token" → failing             
+← → ↑ ↓ navigate   enter details   n new   / search   tab next view             
+ctrl+p commands   ? help   q quit                                               

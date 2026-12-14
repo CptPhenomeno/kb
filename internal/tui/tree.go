@@ -137,7 +137,8 @@ func (t *treeState) rows(m *Model) []treeRow {
 
 // filtering reports whether a search or a filter narrows the tree.
 func filtering(m *Model) bool {
-	return strings.TrimSpace(m.board.query) != "" || m.board.onlyBlocked || m.board.onlyStale
+	return strings.TrimSpace(m.board.query) != "" || m.board.onlyBlocked || m.board.onlyStale ||
+		len(m.board.hiddenStatuses()) > 0
 }
 
 // shown reports whether an item passes the search and the filters, itself
@@ -287,6 +288,9 @@ func (t *treeState) filterLabel(m *Model) string {
 		return "all items"
 	}
 	var parts []string
+	if hidden := m.board.hiddenStatuses(); len(hidden) > 0 {
+		parts = append(parts, "not in "+strings.Join(hidden, ", "))
+	}
 	if m.board.onlyBlocked {
 		parts = append(parts, "blocked")
 	}

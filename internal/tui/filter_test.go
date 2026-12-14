@@ -58,7 +58,7 @@ func TestFilterShowAllTypes(t *testing.T) {
 
 func TestFilterBlockedStale(t *testing.T) {
 	m := newModel(t, sampleBoard(), 160, 48)
-	press(t, m, "f", "down", "down", "down", "down", "down", "space", "esc") // only blocked
+	press(t, m, "f", "down", "down", "down", "down", "down", "down", "down", "down", "down", "down", "space", "esc") // only blocked
 	s := screen(m)
 	if !strings.Contains(s, "Key rotation endpoint") || strings.Contains(s, "Key storage schema") {
 		t.Fatalf("only blocked shows the wrong cards:\n%s", s)
@@ -76,7 +76,7 @@ func TestFiltersShownInHeader(t *testing.T) {
 	if header := strings.Split(screen(m), "\n")[0]; !strings.Contains(header, "epic · story · task · bug") {
 		t.Fatalf("default header: %s", header)
 	}
-	press(t, m, "f", "down", "down", "down", "down", "space", "down", "space", "esc", "/", "k", "e", "y", "enter")
+	press(t, m, "f", "down", "down", "down", "down", "space", "down", "down", "down", "down", "down", "down", "space", "esc", "/", "k", "e", "y", "enter")
 	header := strings.Split(screen(m), "\n")[0]
 	for _, want := range []string{"all types", "blocked", `"key"`} {
 		if !strings.Contains(header, want) {

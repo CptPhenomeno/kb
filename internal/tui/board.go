@@ -20,6 +20,7 @@ type boardState struct {
 	types        map[core.Type]bool // types shown on the board
 	onlyBlocked  bool
 	onlyStale    bool
+	hiddenStatus [5]bool     // statuses whose Board column and Tree cards are hidden
 	query        string      // search text
 	searching    bool        // typing into the search
 	sugPick      *suggestion // search suggestion picked with ↑ ↓, nil is none
@@ -110,7 +111,9 @@ func (b *boardState) restore(m *Model, prevID string) {
 			}
 		}
 	}
-	if prevID == "" || len(cols[b.col]) == 0 {
+	if b.hiddenStatus[b.col] {
+		b.col = b.nearestVisibleColumn(b.col)
+	} else if prevID == "" || len(cols[b.col]) == 0 {
 		b.col = firstNonEmpty(cols, 0, 1)
 	}
 	b.row = max(0, min(b.row, len(cols[b.col])-1))
@@ -270,16 +273,29 @@ const colGap = 1
 
 func (b *boardState) geometry(m *Model) geometry {
 	g := geometry{top: 1, height: m.height - 2 - len(m.commandBar())}
-	boardW := m.width
-	base := (boardW - 4*colGap) / 5
-	extra := (boardW - 4*colGap) % 5
-	x := 0
+	shown := 0
+	for _, h := range b.hiddenStatus {
+		if !h {
+			shown++
+		}
+	}
+	if shown == 0 {
+		return g
+	}
+	// Hidden columns take no room: the shown ones share the width.
+	avail := m.width - (shown-1)*colGap
+	base, extra := avail/shown, avail%shown
+	x, n := 0, 0
 	for i := range 5 {
+		if b.hiddenStatus[i] {
+			continue
+		}
 		g.colX[i] = x
 		g.colW[i] = base
-		if i < extra {
+		if n < extra {
 			g.colW[i]++
 		}
+		n++
 		x += g.colW[i] + colGap
 	}
 	return g
@@ -356,10 +372,16 @@ func (b *boardState) render(m *Model, height int) string {
 	sel := b.selectedID(m)
 	parts := make([]string, 0, 10)
 	for i, st := range core.Statuses() {
-		if i > 0 {
+		if b.hiddenStatus[i] {
+			continue
+		}
+		if len(parts) > 0 {
 			parts = append(parts, strings.Repeat(" ", colGap))
 		}
 		parts = append(parts, b.renderColumn(m, st, cols[i], b.scroll[i], g.colW[i], height, sel))
+	}
+	if len(parts) == 0 {
+		return m.th.muted.Render(center("every status is hidden: f opens the filter", m.width))
 	}
 	return lipgloss.JoinHorizontal(lipgloss.Top, parts...)
 }

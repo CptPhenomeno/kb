@@ -1,0 +1,24 @@
+ kb  api-gateway  ╭──────────────────────────────────────────╮nt active  1 stale
+╭──────────────╮ ╭│                                          │─╮ ╭─────────────╮
+│ Backlog    1 │ ││  Filter                       esc close  │ │ │ Done      1 │
+│ ╭──────────╮ │ ││  the board updates as you toggle         │ │ │ ╭─────────╮ │
+│ │ KB-15  ▲ │ │ ││                                          │ │ │ │ KB-17 · │ │
+│ │ Load     │ │ ││  › [x] epic                              │ │ │ │ Health  │ │
+│ │ test th… │ │ ││    [x] story                             │ │ │ │ check … │ │
+│ ╰──────────╯ │ ││    [x] task                              │ │ │ │ 2/2     │ │
+│              │ ││    [x] bug                               │ │ │ ╰─────────╯ │
+│              │ ││    [ ] subtask                           │ │ │             │
+│              │ ││                                          │ │ │             │
+│              │ ││    [x] Backlog                           │ │ │             │
+│              │ ││    [x] To do                             │ │ │             │
+│              │ ││    [x] In progress                       │ │ │             │
+│              │ ││    [x] Review                            │ │ │             │
+│              │ ││    [x] Done                              │ │ │             │
+│              │ ││                                          │ │ │             │
+│              │ ││    [ ] only blocked                      │ │ │             │
+│              │ ││    [ ] only stale                        │ │ │             │
+│              │ ││                                          │ │ │             │
+│              │ ││  / searches ID, title, tag and assignee  │ │ │             │
+╰──────────────╯ ╰│                                          │─╯ ╰─────────────╯
+14:04  agent-auth ╰──────────────────────────────────────────╯iling             
+↑ ↓ move   space toggle   esc close                                             
