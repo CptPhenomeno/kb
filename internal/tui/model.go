@@ -895,7 +895,7 @@ func (m *Model) commandBar() []string {
 	case m.sort != nil:
 		hints = sortKeys
 	case m.export != nil:
-		hints = exportKeys
+		hints = exportHints(m.export.row)
 	case m.detailOpen && !m.popupOpen():
 		hints = detailKeys
 	case m.board.searching && m.view != viewActivity:

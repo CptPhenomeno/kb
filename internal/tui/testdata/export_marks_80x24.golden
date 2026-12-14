@@ -1,0 +1,24 @@
+ kb  api-gateway   Board  Tree  Activity   sh… 10 cards  1 agent active  1 stale
+╭──────────────────╮ ╭─────────────────╮ ╭─────────────────╮ ╭─────────────────╮
+│ Backlog        1 │ │ To do         4 │ │ In progress   4 │ │ Review        1 │
+│ ╭──────────────╮ │ │    ↑ 1 more     │ │ ╭─────────────╮ │ │ ╭─────────────╮ │
+│ │ KB-15  ▲ 3pt │ │ │ ╭─────────────╮ │ │ │ KB-1  ▲ 6pt │ │ │ │ KB-3 ▲▲ 3pt │ │
+│ │ Load╭──────────────────────────────────────────────────────────────╮e    │ │
+│ │ the │                                                              │n …  │ │
+│ ╰─────│  Export                                           esc close  │TOR  │ │
+│       │                                                              │     │ │
+│       │  ▸ Format  ● Markdown   ○ CSV                                │uth  │ │
+│       │    Scope   ● 2 marked cards   ○ Visible board                │─────╯ │
+│       │    States  ☑ Backlog ☑ To do ☑ In progress ☑ Review ☐ Done   │       │
+│       │    File    .kanban/board.md                                  │       │
+│       │                                                              │       │
+│       │  The states start from the view filter and change only this  │       │
+│       │  export. A relative file starts from the project root.       │       │
+│       │                                                              │       │
+│       ╰──────────────────────────────────────────────────────────────╯       │
+│                  │ │ │ rotation …  │ │ │ │ ● RED 0/2   │ │ │                 │
+│                  │ │ │  BLOCKED b… │ │ │ │ agent-auth  │ │ │                 │
+│                  │ │ ╰─────────────╯ │ │ ╰─────────────╯ │ │                 │
+╰──────────────────╯ ╰─────────────────╯ ╰─────────────────╯ ╰─────────────────╯
+✓ 2 marked  14:04  agent-auth  KB-4  test "refresh rotates the token" → failing 
+↑ ↓ row   ← → format   enter export   esc cancel                                

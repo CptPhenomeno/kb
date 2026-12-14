@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/CptPhenomeno/kb/internal/core"
 	"github.com/CptPhenomeno/kb/internal/export"
 )
 
@@ -79,11 +80,11 @@ func TestExportCSVProposesRootFile(t *testing.T) {
 func TestExportEditedPathStopsFollowingFormat(t *testing.T) {
 	m, root := exportModel(t, 100, 30)
 	openExport(t, m)
-	press(t, m, "down")
+	press(t, m, "down", "down", "down")
 	for range ".kanban/board.md" {
 		press(t, m, "backspace")
 	}
-	press(t, m, "o", "u", "t", ".", "m", "d", "up", "right")
+	press(t, m, "o", "u", "t", ".", "m", "d", "up", "up", "up", "right")
 	if m.export.path != "out.md" {
 		t.Fatalf("edited path changed with the format: %q", m.export.path)
 	}
@@ -96,7 +97,7 @@ func TestExportEditedPathStopsFollowingFormat(t *testing.T) {
 func TestExportWriteErrorShownAndPopupStaysOpen(t *testing.T) {
 	m, root := exportModel(t, 100, 30)
 	openExport(t, m)
-	press(t, m, "down")
+	press(t, m, "down", "down", "down")
 	for range ".kanban/board.md" {
 		press(t, m, "backspace")
 	}
@@ -129,4 +130,118 @@ func TestExportPopupGolden80x24(t *testing.T) {
 	m, _ := exportModel(t, 80, 24)
 	openExport(t, m)
 	golden(t, "export_80x24", screen(m))
+}
+
+func TestExportScopeOnlyVisibleBoardWithoutMarks(t *testing.T) {
+	m, _ := exportModel(t, 100, 30)
+	openExport(t, m)
+	s := screen(m)
+	if !strings.Contains(s, "Visible board") || strings.Contains(s, "Marked") {
+		t.Fatalf("scope row wrong without marks:\n%s", s)
+	}
+}
+
+func TestExportScopeOffersMarkedFirst(t *testing.T) {
+	m, _ := exportModel(t, 100, 30)
+	markCards(t, m, "KB-5", "KB-7")
+	openExport(t, m)
+	if m.export.scope != scopeMarked {
+		t.Fatal("marked cards are not proposed first")
+	}
+	if s := screen(m); !strings.Contains(s, "2 marked cards") {
+		t.Fatalf("scope row lacks the marked count:\n%s", s)
+	}
+}
+
+func TestExportStatesPrefilledFromFilter(t *testing.T) {
+	m, _ := exportModel(t, 100, 30)
+	m.board.hiddenStatus[core.StatusDone] = true
+	openExport(t, m)
+	want := [5]bool{true, true, true, true, false}
+	if m.export.states != want {
+		t.Fatalf("states = %v, want %v", m.export.states, want)
+	}
+}
+
+func TestExportStateChangeLeavesFilterAlone(t *testing.T) {
+	m, _ := exportModel(t, 100, 30)
+	m.board.hiddenStatus[core.StatusDone] = true
+	openExport(t, m)
+	press(t, m, "down", "down", "space", "right", "space")
+	if m.export.states[0] {
+		t.Fatal("space did not turn the Backlog box off")
+	}
+	press(t, m, "esc")
+	if got := m.board.hiddenStatuses(); len(got) != 1 || got[0] != "Done" {
+		t.Fatalf("view filter changed: %v", got)
+	}
+}
+
+func TestExportVisibleBoardIgnoresTypeFilterAppliesSearch(t *testing.T) {
+	m, _ := exportModel(t, 100, 30)
+	for _, ty := range core.Types() {
+		m.board.types[ty] = ty == core.TypeTask
+	}
+	m.board.query = "bounded"
+	openExport(t, m)
+	var ids []string
+	for _, it := range m.exportCards() {
+		ids = append(ids, it.ID)
+	}
+	if strings.Join(ids, ",") != "KB-12,KB-13" {
+		t.Fatalf("cards = %v, want KB-12,KB-13 (subtask with its ancestor)", ids)
+	}
+}
+
+func TestExportVisibleBoardOnlyBlocked(t *testing.T) {
+	m, _ := exportModel(t, 100, 30)
+	m.board.onlyBlocked = true
+	openExport(t, m)
+	var ids []string
+	for _, it := range m.exportCards() {
+		ids = append(ids, it.ID)
+	}
+	if strings.Join(ids, ",") != "KB-6,KB-8" {
+		t.Fatalf("cards = %v, want KB-6,KB-8 (blocked card and its ancestor)", ids)
+	}
+}
+
+func TestExportMarkedCSVEqualsCLIWithSameIDsAndStates(t *testing.T) {
+	m, root := exportModel(t, 100, 30)
+	m.board.hiddenStatus[core.StatusDone] = true
+	markCards(t, m, "KB-2", "KB-6")
+	openExport(t, m)
+	press(t, m, "right") // Format row: CSV
+	press(t, m, "enter")
+	got, err := os.ReadFile(filepath.Join(root, "kb-export.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := core.ParseStatusList([]string{"backlog,todo,doing,review"})
+	cards := m.snap.FilterByStatus(m.snap.Subtrees("KB-2", "KB-6"), want)
+	if string(got) != export.CSV(m.snap, cards, export.Options{}) {
+		t.Fatal("marked export differs from the kb export selection")
+	}
+}
+
+func TestExportMarkedSkipsMarkedCardsHiddenByView(t *testing.T) {
+	m, _ := exportModel(t, 100, 30)
+	markCards(t, m, "KB-5", "KB-7", "KB-17")
+	m.board.hiddenStatus[core.StatusDone] = true
+	openExport(t, m)
+	var ids []string
+	for _, it := range m.exportCards() {
+		ids = append(ids, it.ID)
+	}
+	if strings.Join(ids, ",") != "KB-5,KB-7" {
+		t.Fatalf("cards = %v, want the two visible subtrees", ids)
+	}
+}
+
+func TestExportPopupWithMarksGolden80x24(t *testing.T) {
+	m, _ := exportModel(t, 80, 24)
+	markCards(t, m, "KB-5", "KB-7")
+	m.board.hiddenStatus[core.StatusDone] = true
+	openExport(t, m)
+	golden(t, "export_marks_80x24", screen(m))
 }

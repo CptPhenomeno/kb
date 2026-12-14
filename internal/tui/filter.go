@@ -22,9 +22,12 @@ func (b *boardState) matches(m *Model, it *core.Item) bool {
 // matchesExceptType applies every filter but the types (the statuses do apply): the Tree view shows
 // all types, so the hierarchy stays whole.
 func (b *boardState) matchesExceptType(m *Model, it *core.Item) bool {
-	if b.hiddenStatus[it.Status] {
-		return false
-	}
+	return !b.hiddenStatus[it.Status] && b.matchesExceptTypeAndStatus(m, it)
+}
+
+// matchesExceptTypeAndStatus applies the search, the blocked and the stale
+// filters only; the export applies its own statuses and ignores the types.
+func (b *boardState) matchesExceptTypeAndStatus(m *Model, it *core.Item) bool {
 	if b.onlyBlocked {
 		if blocked, _ := core.Blockers(m.snap, it.ID); !blocked {
 			return false

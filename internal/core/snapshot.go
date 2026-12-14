@@ -194,17 +194,24 @@ func allowedStatuses() string {
 // from the given set, so they stop at the roots of a subtree selection (with
 // the whole board they climb to the root). The result keeps board order.
 func (s *Snapshot) FilterByStatus(cards []*Item, statuses []Status) []*Item {
-	in := make(map[string]bool, len(cards))
-	for _, it := range cards {
-		in[it.ID] = true
-	}
 	want := make(map[Status]bool, len(statuses))
 	for _, st := range statuses {
 		want[st] = true
 	}
+	return s.FilterWithAncestors(cards, func(it *Item) bool { return want[it.Status] })
+}
+
+// FilterWithAncestors keeps, among cards, those that satisfy keep plus their
+// ancestors, never a card outside cards. It is the selection shared by the
+// CLI export and the TUI export, so both stay consistent. Board order.
+func (s *Snapshot) FilterWithAncestors(cards []*Item, keepCard func(*Item) bool) []*Item {
+	in := make(map[string]bool, len(cards))
+	for _, it := range cards {
+		in[it.ID] = true
+	}
 	keep := make(map[string]bool)
 	for _, it := range cards {
-		if !want[it.Status] {
+		if !keepCard(it) {
 			continue
 		}
 		for cur := it; cur != nil && in[cur.ID] && !keep[cur.ID]; cur = s.items[cur.Parent] {

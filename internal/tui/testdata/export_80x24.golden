@@ -3,22 +3,22 @@
 │ Backlog    1 │ │ To do     4 │ │ In progr… 4 │ │ Review    1 │ │ Done      1 │
 │ ╭──────────╮ │ │ ╭─────────╮ │ │ ╭─────────╮ │ │ ╭─────────╮ │ │ ╭─────────╮ │
 │ │ KB-15  ▲ │ │ │ │ KB-5 ▲▲ │ │ │ │ KB-1  ▲ │ │ │ │ KB-3 ▲▲ │ │ │ │ KB-17 · │ │
-│ │ Load     │ │ │ │ Expired │ │ │ │ Authent │ │ │ │ Validat │ │ │ │ Health  │ │
-│ │ test╭──────────────────────────────────────────────────────────────╮ck … │ │
-│ ╰─────│                                                              │     │ │
-│       │  Export                                           esc close  │─────╯ │
-│       │                                                              │       │
+│ │ Load╭──────────────────────────────────────────────────────────────╮lth  │ │
+│ │ test│                                                              │ck … │ │
+│ ╰─────│  Export                                           esc close  │     │ │
+│       │                                                              │─────╯ │
 │       │  ▸ Format  ● Markdown   ○ CSV                                │       │
+│       │    Scope   ● Visible board                                   │       │
+│       │    States  ☑ Backlog ☑ To do ☑ In progress ☑ Review ☑ Done   │       │
 │       │    File    .kanban/board.md                                  │       │
 │       │                                                              │       │
-│       │  Writes the whole board. A relative file starts from the     │       │
-│       │  project root.                                               │       │
+│       │  The states start from the view filter and change only this  │       │
+│       │  export. A relative file starts from the project root.       │       │
 │       │                                                              │       │
 │       ╰──────────────────────────────────────────────────────────────╯       │
-│              │ │ │ Key     │ │ │ │ Token   │ │ │             │ │             │
 │              │ │ │ storag… │ │ │ │ refresh │ │ │             │ │             │
 │              │ │ ╰─────────╯ │ │ │ ● RED   │ │ │             │ │             │
 │              │ │  ↓ 1 more   │ │  ↓ 2 more   │ │             │ │             │
 ╰──────────────╯ ╰─────────────╯ ╰─────────────╯ ╰─────────────╯ ╰─────────────╯
 14:04  agent-auth  KB-4  test "refresh rotates the token" → failing             
-↑ ↓ row   ← → format   type file   enter export   esc cancel                    
+↑ ↓ row   ← → format   enter export   esc cancel                                
