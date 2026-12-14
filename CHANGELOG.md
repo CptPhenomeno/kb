@@ -4,6 +4,58 @@ All notable changes to kb are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] - 2026-12-14
+
+Cards can follow recognised formats and are created step by step, and the
+board exports to Markdown or to a CSV file that Jira imports. A new
+`[cards]` section of the config chooses the language and the format of each
+card type; `kb card` and the TUI create form ask the fields of that format
+and compose the text. Free text with `kb add` and `kb import` keeps working.
+
+### Added
+
+- The `[cards]` config keys choose the card language (`it` or `en`) and the
+  format of each type: user story or job story for stories and tasks, an
+  epic brief (problem, goal, expected outcomes) for epics, a structured bug
+  report for bugs, and Given/When/Then for acceptance criteria and tests.
+  Each key is read from the project config first, then from the user
+  config; `kb config set` and `kb config unset`, with `--global` for the
+  user config, change them. An unknown value makes every command fail with
+  exit code 1, naming the file and the key.
+- `kb card` creates a card by asking one field at a time, with the card's
+  own words as prompts ("Quando:", "voglio:", "così da:"); bugs are asked
+  as questions. It shows a preview before creating the card. Priority
+  accepts its initial (`h`, `m`, `l`) and bug severity defaults to medium.
+  `--yaml` prints the card for `kb import` instead of creating it, and
+  `--formats` lists the formats and prompts in use.
+- `kb card --json` lets agents create cards with the same questions: each
+  call takes the answers given so far and returns the next question, a
+  preview, or, with `"confirm": true`, the created card.
+- The TUI create form asks the fields of the card format, shows the text
+  as you type, and composes criteria and tests from their Given, When and
+  Then parts.
+- `kb export --csv` writes a CSV file for Jira's CSV importer: epics,
+  stories, sub-tasks and bugs with their parents, status, priority, story
+  points, labels, links and a description that carries criteria, tests,
+  subtasks and references in Jira syntax. `docs/jira-import.md` explains
+  how to map the columns.
+- `kb export` takes one or more IDs to export only their subtrees, and
+  `--status` to keep only some states (comma or pipe separated); the
+  ancestors of the exported cards are always included. `--out` chooses the
+  file, `-` for stdout.
+- The TUI filter popup can hide statuses: hidden columns disappear from the
+  Board, while the Tree keeps the ancestors of visible cards. Space marks
+  cards in the Board and the Tree, and esc clears the marks.
+- The command palette has an Export entry that writes the visible board or
+  the marked cards with their subtrees, in Markdown or CSV, with the
+  states pre-filled from the filter.
+
+### Changed
+
+- `kb list --status` accepts the same status list as `kb export`.
+- The guide, the README, `docs/cli-json.md` and the help describe the card
+  formats, `kb card` and the export.
+
 ## [1.4.1] - 2026-12-01
 
 The option that stops parents from advancing now stops them before done
