@@ -175,3 +175,72 @@ func (e *env) jsonList(t *testing.T) []any {
 	}
 	return out
 }
+
+func exportedIDs(t *testing.T, out string) []string {
+	rows, err := csv.NewReader(strings.NewReader(out)).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, r := range rows[1:] {
+		ids = append(ids, r[0])
+	}
+	return ids
+}
+
+func TestExportWithIDsKeepsOnlyTheirSubtrees(t *testing.T) {
+	e := sampleBoard(t)
+	e.ok("add", "epic", "Billing")
+	e.ok("add", "epic", "Search")
+	got := exportedIDs(t, e.ok("export", "KB-1", "KB-6", "--csv"))
+	if strings.Join(got, ",") != "KB-1,KB-2,KB-3,KB-4,KB-6" {
+		t.Fatalf("ids = %v", got)
+	}
+}
+
+func TestExportWithOverlappingIDsListsEachCardOnce(t *testing.T) {
+	e := sampleBoard(t)
+	got := exportedIDs(t, e.ok("export", "KB-2", "KB-1", "--csv"))
+	if strings.Join(got, ",") != "KB-1,KB-2,KB-3,KB-4" {
+		t.Fatalf("ids = %v", got)
+	}
+}
+
+func TestExportWithARefWritesOnlyThatSubtree(t *testing.T) {
+	e := sampleBoard(t)
+	e.ok("add", "story", "Sessions", "--parent", "KB-1")
+	e.ok("export", "KB-2")
+	body, err := os.ReadFile(filepath.Join(e.dir, ".kanban", "board.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"KB-2", "KB-3", "KB-4"} {
+		if !strings.Contains(string(body), want) {
+			t.Fatalf("missing %s:\n%s", want, body)
+		}
+	}
+	for _, not := range []string{"KB-1 ", "KB-5"} {
+		if strings.Contains(string(body), not) {
+			t.Fatalf("unexpected %q:\n%s", not, body)
+		}
+	}
+	e.ok("export", "auth", "--out", "-") // a ref is accepted
+}
+
+func TestExportWithAnUnknownIDFailsLikeShow(t *testing.T) {
+	e := sampleBoard(t)
+	_, showErr := e.fail(2, "show", "KB-999")
+	_, exportErr := e.fail(2, "export", "KB-999")
+	if exportErr != showErr {
+		t.Fatalf("export: %q, show: %q", exportErr, showErr)
+	}
+}
+
+func TestExportMdColumnsListOnlyTheExportedCards(t *testing.T) {
+	e := sampleBoard(t)
+	out := e.ok("export", "KB-3", "--out", "-")
+	cols := out[strings.Index(out, "## Columns"):]
+	if !strings.Contains(cols, "KB-3") || strings.Contains(cols, "KB-4") || strings.Contains(cols, "KB-1") {
+		t.Fatalf("columns:\n%s", cols)
+	}
+}

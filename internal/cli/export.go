@@ -14,13 +14,17 @@ func (c *cli) exportCmd() *cobra.Command {
 	var out string
 	var md, asCSV bool
 	cmd := &cobra.Command{
-		Use:   "export",
+		Use:   "export [ID|ref...]",
 		Short: "Export the board as markdown (default) or CSV",
 		Long: `Export the board as a readable markdown view (--md, the default, written to
 .kanban/board.md) or as a CSV file (--csv, printed on stdout). The CSV follows
-RFC 4180 and is UTF-8. --out FILE writes to another file, --out - to stdout.`,
-		Args: args(0, 0),
-		RunE: func(cmd *cobra.Command, _ []string) error {
+RFC 4180 and is UTF-8. --out FILE writes to another file, --out - to stdout.
+
+With one or more IDs or refs, only those cards and all their descendants are
+exported, each card once, in board order. Without IDs the whole board is
+exported.`,
+		Args: cobra.ArbitraryArgs,
+		RunE: func(cmd *cobra.Command, ids []string) error {
 			if md && asCSV {
 				return &usageError{msg: "--md and --csv cannot be used together", usage: cmd.UseLine()}
 			}
@@ -30,6 +34,15 @@ RFC 4180 and is UTF-8. --out FILE writes to another file, --out - to stdout.`,
 					return err
 				}
 				cards := snap.Items()
+				if len(ids) > 0 {
+					roots := make([]string, len(ids))
+					for i, a := range ids {
+						if roots[i], err = resolveID(s, c, a); err != nil {
+							return err
+						}
+					}
+					cards = snap.Subtrees(roots...)
+				}
 				body := export.Markdown(snap, cards)
 				if asCSV {
 					body = export.CSV(cards)

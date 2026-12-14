@@ -125,3 +125,27 @@ func splitID(id string) (string, int) {
 	}
 	return id[:i], n
 }
+
+// Subtrees returns the union of the subtrees rooted at the given IDs: each
+// root and all its descendants, every card once, in board order (the order
+// of Items). An ID already inside another root's subtree adds nothing. IDs
+// that are not on the board are ignored; callers validate them first.
+func (s *Snapshot) Subtrees(ids ...string) []*Item {
+	keep := make(map[string]bool)
+	for _, id := range ids {
+		if s.items[id] == nil {
+			continue
+		}
+		keep[id] = true
+		for _, d := range s.Descendants(id) {
+			keep[d.ID] = true
+		}
+	}
+	var out []*Item
+	for _, it := range s.Items() {
+		if keep[it.ID] {
+			out = append(out, it)
+		}
+	}
+	return out
+}
