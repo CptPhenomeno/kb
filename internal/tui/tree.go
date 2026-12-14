@@ -305,7 +305,7 @@ func (t *treeState) filterLabel(m *Model) string {
 		return "showing all items · " + hiding + ", with their ancestors"
 	}
 	if hiding != "" {
-		parts = append(parts, hiding)
+		return "showing " + strings.Join(parts, " · ") + ", with their ancestors · " + hiding
 	}
 	return "showing " + strings.Join(parts, " · ") + " and their ancestors"
 }

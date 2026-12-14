@@ -144,3 +144,16 @@ func TestFilterHelpAndTreeLabelMentionStatuses(t *testing.T) {
 		t.Fatalf("tree label: %s", header)
 	}
 }
+
+func TestTreeLabelCombinesFiltersAndHiddenStatuses(t *testing.T) {
+	m := newModel(t, statusBoard(), 160, 48)
+	press(t, m, "tab")
+	toggleStatusRow(t, m, core.StatusDone)
+	press(t, m, "f")
+	m.board.filterCursor = len(filterRows) - 2 // only blocked
+	press(t, m, "space", "esc")
+	header := strings.Split(screen(m), "\n")[0]
+	if !strings.Contains(header, "showing blocked, with their ancestors · hiding Done") {
+		t.Fatalf("tree label: %s", header)
+	}
+}
