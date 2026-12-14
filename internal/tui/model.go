@@ -758,7 +758,7 @@ var viewKeys = map[viewKind][]keyHint{
 		{"l", "link", "manage relations", false},
 		{"p", "epics & stories", "show or hide epics and stories (saved for your user)", false},
 		{"/", "search", "search by ID, title, tag or assignee; suggests tags, types and cards as you type (tag:name, type:name, tag:\"a b\")", false},
-		{"f", "filter", "choose the types shown, or only blocked or stale items", false},
+		{"f", "filter", "choose the types and statuses shown, or only blocked or stale items", false},
 		{"#", "counters", "switch the lane counters and the total between cards and points (saved for your user)", false},
 	},
 	viewTree: {
@@ -774,7 +774,7 @@ var viewKeys = map[viewKind][]keyHint{
 		{"a", "assign", "claim or release the selected item", false},
 		{"l", "link", "manage relations", false},
 		{"/", "search", "search by ID, title, tag or assignee; suggests tags, types and cards; ancestors of a match stay shown", false},
-		{"f", "filter", "only blocked or stale items, with their ancestors (types apply to the Board only)", false},
+		{"f", "filter", "choose the statuses shown, or only blocked or stale items, with their ancestors (types apply to the Board only)", false},
 	},
 	viewActivity: {
 		{"↑ ↓", "select actor", "select an actor", false},

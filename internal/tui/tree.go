@@ -288,9 +288,6 @@ func (t *treeState) filterLabel(m *Model) string {
 		return "all items"
 	}
 	var parts []string
-	if hidden := m.board.hiddenStatuses(); len(hidden) > 0 {
-		parts = append(parts, "not in "+strings.Join(hidden, ", "))
-	}
 	if m.board.onlyBlocked {
 		parts = append(parts, "blocked")
 	}
@@ -299,6 +296,16 @@ func (t *treeState) filterLabel(m *Model) string {
 	}
 	if m.board.query != "" {
 		parts = append(parts, `"`+m.board.query+`"`)
+	}
+	hiding := ""
+	if hidden := m.board.hiddenStatuses(); len(hidden) > 0 {
+		hiding = "hiding " + strings.Join(hidden, ", ")
+	}
+	if len(parts) == 0 {
+		return "showing all items · " + hiding + ", with their ancestors"
+	}
+	if hiding != "" {
+		parts = append(parts, hiding)
 	}
 	return "showing " + strings.Join(parts, " · ") + " and their ancestors"
 }

@@ -54,7 +54,7 @@ func (b *boardState) filterLabel() string {
 		parts[0] = "no types"
 	}
 	if hidden := b.hiddenStatuses(); len(hidden) > 0 {
-		parts = append(parts, "not in "+strings.Join(hidden, ", "))
+		parts = append(parts, "hiding "+strings.Join(hidden, ", "))
 	}
 	if b.onlyBlocked {
 		parts = append(parts, "blocked")

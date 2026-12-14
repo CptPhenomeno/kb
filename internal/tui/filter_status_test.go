@@ -116,7 +116,31 @@ func TestFilterLabelListsHiddenStatuses(t *testing.T) {
 	toggleStatusRow(t, m, core.StatusBacklog)
 	toggleStatusRow(t, m, core.StatusDone)
 	header := strings.Split(screen(m), "\n")[0]
-	if !strings.Contains(header, "Backlog, Done") {
+	if !strings.Contains(header, "hiding Backlog, Done") {
 		t.Fatalf("header does not list the hidden statuses: %s", header)
+	}
+}
+
+func TestFilterHelpAndTreeLabelMentionStatuses(t *testing.T) {
+	for _, keys := range [][]keyHint{viewKeys[viewBoard], viewKeys[viewTree]} {
+		found := false
+		for _, k := range keys {
+			if k.key == "f" {
+				found = true
+				if !strings.Contains(k.help, "statuses") {
+					t.Errorf("f help does not mention statuses: %q", k.help)
+				}
+			}
+		}
+		if !found {
+			t.Error("no f help line")
+		}
+	}
+	m := newModel(t, statusBoard(), 160, 48)
+	press(t, m, "tab")
+	toggleStatusRow(t, m, core.StatusDone)
+	header := strings.Split(screen(m), "\n")[0]
+	if !strings.Contains(header, "hiding Done, with their ancestors") || strings.Contains(header, "not in") {
+		t.Fatalf("tree label: %s", header)
 	}
 }
