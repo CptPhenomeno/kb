@@ -47,6 +47,7 @@ type Backend interface {
 // Options configure the TUI.
 type Options struct {
 	Project string           // Shown in the header.
+	Root    string           // Project root; relative export paths start here.
 	Actor   string           // Who is using the TUI.
 	Now     func() time.Time // Clock used for claim expiry.
 	Theme   string           // Name of the color theme; "" means the default.
@@ -181,12 +182,13 @@ type Model struct {
 	// savingColor is set while one save is in flight.
 	wantedColors map[string]wantedColor
 	savingColor  bool
-	tagsPopup    *tagsState  // open Manage tags popup, or nil
-	links        *linksState // open links popup, or nil
-	form         *formState  // open create/edit form, or nil
-	sort         *sortState  // open sort popup, or nil
-	pendingSel   string      // item to select after the next reload
-	editing      string      // item whose description is open in $EDITOR
+	tagsPopup    *tagsState   // open Manage tags popup, or nil
+	links        *linksState  // open links popup, or nil
+	form         *formState   // open create/edit form, or nil
+	sort         *sortState   // open sort popup, or nil
+	export       *exportState // open export popup, or nil
+	pendingSel   string       // item to select after the next reload
+	editing      string       // item whose description is open in $EDITOR
 
 	detailScroll   int    // first detail line shown
 	detailScrollID string // item the scroll refers to
@@ -414,7 +416,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // detail when it is open: it owns the mouse as well as the keyboard.
 func (m *Model) popupOpen() bool {
 	return m.alert != nil || m.picker != nil || m.palette != nil || m.accept != nil || m.confirm != nil || m.tagsPopup != nil ||
-		m.links != nil || m.form != nil || m.sort != nil || m.filterOpen
+		m.links != nil || m.form != nil || m.sort != nil || m.export != nil || m.filterOpen
 }
 
 func (m *Model) handleKey(k tea.KeyPressMsg) tea.Cmd {
@@ -470,6 +472,9 @@ func (m *Model) route(key, text string) tea.Cmd {
 	}
 	if m.sort != nil {
 		return m.sortKey(key)
+	}
+	if m.export != nil {
+		return m.exportKey(key, text)
 	}
 	if m.filterOpen {
 		return m.filterKey(key)
@@ -558,6 +563,8 @@ func (m *Model) View() tea.View {
 			popup, isForm = m.renderForm(), true
 		case m.sort != nil:
 			popup = m.renderSort()
+		case m.export != nil:
+			popup = m.renderExport()
 		}
 		if popup != "" && isForm {
 			content = paint(m.overlayBody(content, popup), m.th.p.Base, m.width, m.height)
@@ -872,6 +879,8 @@ func (m *Model) commandBar() []string {
 		hints = m.formHints()
 	case m.sort != nil:
 		hints = sortKeys
+	case m.export != nil:
+		hints = exportKeys
 	case m.detailOpen && !m.popupOpen():
 		hints = detailKeys
 	case m.board.searching && m.view != viewActivity:

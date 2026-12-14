@@ -48,6 +48,7 @@ var actions = []action{
 	{"Show all actors", "esc", activityOnly},
 	{"Open the actor's item", "o", activityOnly},
 	{"Release the actor's claim", "a", activityOnly},
+	{actionExport, "", itemViews}, // no key: the palette opens the popup itself
 	{"Choose theme", "t", nil},
 	{actionManageTags, "", nil}, // no key: the palette opens the popup itself
 	{actionCommandBar, "", nil}, // no key: the palette runs it itself
@@ -146,7 +147,9 @@ func (m *Model) paletteKey(key, text string) tea.Cmd {
 		p.cursor = min(max(0, len(list)-1), p.cursor+1)
 	case "enter":
 		m.palette = nil
-		if p.cursor < len(list) && list[p.cursor].name == actionManageTags {
+		if p.cursor < len(list) && list[p.cursor].name == actionExport {
+			m.openExport()
+		} else if p.cursor < len(list) && list[p.cursor].name == actionManageTags {
 			m.tagsPopup = &tagsState{}
 		} else if p.cursor < len(list) && list[p.cursor].key == "" {
 			m.toggleBarMode()
