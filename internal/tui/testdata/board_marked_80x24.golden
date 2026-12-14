@@ -1,0 +1,24 @@
+ kb  api-gateway   Board  Tree  Activity   sh… 11 cards  1 agent active  1 stale
+╭──────────────╮ ╭─────────────╮ ╭─────────────╮ ╭─────────────╮ ╭─────────────╮
+│ Backlog    1 │ │ To do     4 │ │ In progr… 4 │ │ Review    1 │ │ Done      1 │
+│ ╭──────────╮ │ │ ╭─────────╮ │ │  ↑ 2 more   │ │ ╭─────────╮ │ │ ╭─────────╮ │
+│ │ KB-15  ▲ │ │ │ │ KB-5 ▲▲ │ │ │ ╭─────────╮ │ │ │ KB-3 ▲▲ │ │ │ │ KB-17 · │ │
+│ │ Load     │ │ │ │ Expired │ │ │ │ ✓KB-4   │ │ │ │ Validat │ │ │ │ Health  │ │
+│ │ test th… │ │ │ │ token … │ │ │ │ Token   │ │ │ │ e toke… │ │ │ │ check … │ │
+│ ╰──────────╯ │ │ │ 0/1     │ │ │ │ refresh │ │ │ │ ●       │ │ │ │ 2/2     │ │
+│              │ │ ╰─────────╯ │ │ │ ● RED   │ │ │ │ REFACTO │ │ │ ╰─────────╯ │
+│              │ │ ╭─────────╮ │ │ │ 0/2     │ │ │ │ R 3/3   │ │ │             │
+│              │ │ │ KB-6  ▲ │ │ │ │ agent-… │ │ │ │ agent-… │ │ │             │
+│              │ │ │ API     │ │ │ ╰─────────╯ │ │ ╰─────────╯ │ │             │
+│              │ │ │ keys …  │ │ │ ╭─────────╮ │ │             │ │             │
+│              │ │ │ 0/2 d…  │ │ │ │ ✓KB-12  │ │ │             │ │             │
+│              │ │ ╰─────────╯ │ │ │ Status  │ │ │             │ │             │
+│              │ │ ╭─────────╮ │ │ │ code …  │ │ │             │ │             │
+│              │ │ │ KB-7 ▲▲ │ │ │ │ ● GREEN │ │ │             │ │             │
+│              │ │ │ Key     │ │ │ │ 2/3     │ │ │             │ │             │
+│              │ │ │ storag… │ │ │ │ agent-… │ │ │             │ │             │
+│              │ │  ↓ 2 more   │ │ │ STALE   │ │ │             │ │             │
+╰──────────────╯ ╰─────────────╯ ╰─────────────╯ ╰─────────────╯ ╰─────────────╯
+✓ 2 marked  14:04  agent-auth  KB-4  test "refresh rotates the token" → failing 
+← → ↑ ↓ navigate   enter details   n new   / search   tab next view             
+ctrl+p commands   ? help   q quit                                               

@@ -422,6 +422,9 @@ func cardLines(m *Model, it *core.Item, width int) []string {
 	// In narrow columns drop, in order, the type, the points and the
 	// priority: the ID is never cut.
 	id := m.th.muted.Render(it.ID)
+	if m.isMarked(it.ID) {
+		id = m.th.fg(m.th.p.Accent).Bold(true).Render("✓") + id
+	}
 	prio := m.th.fg(m.th.prioColor[it.Priority]).Render(prioMarks[it.Priority])
 	left, right := id+" "+m.th.fg(m.th.typeColor[it.Type]).Render(it.Type.String()), prio+pointsLabel(m, it)
 	for _, opt := range [][2]string{{left, right}, {id, right}, {id, prio}, {id, ""}} {

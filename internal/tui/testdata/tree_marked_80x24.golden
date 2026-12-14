@@ -1,0 +1,24 @@
+ kb  api-gateway   Board  Tree  Activity   al… 12 items  1 agent active  1 stale
+12 items · 1 epic · 2 stories                            work points 1 done / 18
+  id     type     title                                 status       progress   
+▌ KB-1   epic     ▾ Authentication                      In progress  0/1 items  
+  KB-2   story      ▾ Token login                       In progress  0/3 items  
+  KB-3   task         · Validate token in middleware    Review       3/3 tests  
+✓ KB-4   task         · Token refresh                   In progress  0/2 tests  
+  KB-5   bug          · Expired token returns 500 ins…  To do        0/1 tests  
+  KB-6   story    ▾ API keys per tenant                 To do        0/2 items  
+  KB-7   task       · Key storage schema                To do        —          
+  KB-8   task       · Key rotation endpoint   BLOCKED   To do        —          
+✓ KB-12  task     ▾ Status code counters         STALE  In progress  2/3 tests  
+  KB-13  subtask    · Bounded route label               In progress  —          
+  KB-15  task     · Load test the gateway with k6       Backlog      —          
+  KB-17  task     · Health check endpoint               Done         2/2 tests  
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+✓ 2 marked  14:04  agent-auth  KB-4  test "refresh rotates the token" → failing 
+← → ↑ ↓ navigate   x expand/collapse all   enter details   n new   / search     
+tab next view   ctrl+p commands   ? help   q quit                               

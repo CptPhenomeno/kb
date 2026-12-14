@@ -35,6 +35,10 @@ func (m *Model) bodyHeight() int { return m.height - 2 - len(m.commandBar()) }
 func (m *Model) itemKey(key string) tea.Cmd {
 	it := m.selected()
 	switch key {
+	case " ", "space":
+		if it != nil {
+			m.toggleMark(it.ID)
+		}
 	case "f":
 		m.filterOpen = true
 	case "/":

@@ -172,12 +172,13 @@ type Model struct {
 
 	th         *theme
 	themeIdx   int
-	picker     *pickerState  // open theme picker, or nil
-	alert      *alertState   // open alert, or nil
-	filterOpen bool          // filter popup open
-	palette    *paletteState // open command palette, or nil
-	accept     *acceptState  // open acceptance popup, or nil
-	confirm    *confirmState // open delete confirmation, or nil
+	picker     *pickerState    // open theme picker, or nil
+	alert      *alertState     // open alert, or nil
+	filterOpen bool            // filter popup open
+	marks      map[string]bool // cards marked with space, for as long as the TUI is open
+	palette    *paletteState   // open command palette, or nil
+	accept     *acceptState    // open acceptance popup, or nil
+	confirm    *confirmState   // open delete confirmation, or nil
 	// wantedColors are tag colors chosen in Manage tags and not saved yet;
 	// savingColor is set while one save is in flight.
 	wantedColors map[string]wantedColor
@@ -311,6 +312,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.pendingSel = ""
 		}
 		m.snap, m.recent, m.version, m.loaded, m.err = msg.snap, msg.recent, msg.version, true, nil
+		m.pruneMarks()
 		m.tags, m.tagColors = msg.tags, tagColorsOf(msg.tags)
 		m.applyWantedColors()
 		m.syncTagsTarget()
@@ -501,6 +503,7 @@ func (m *Model) route(key, text string) tea.Cmd {
 		if m.view == viewActivity {
 			return m.activity.key(m, key)
 		}
+		m.clearMarks()
 		return nil
 	case "t":
 		m.openPicker()
@@ -687,6 +690,14 @@ func (m *Model) claimCounts() (agents, stale int) {
 
 // statusLine shows the latest event.
 func (m *Model) statusLine() string {
+	line := m.baseStatusLine()
+	if lbl := m.markedLabel(); lbl != "" && m.view != viewActivity && !m.board.searching {
+		return truncate(m.th.fg(m.th.p.Accent).Bold(true).Render("✓ "+lbl)+"  "+line, m.width)
+	}
+	return line
+}
+
+func (m *Model) baseStatusLine() string {
 	if m.board.searching && m.view != viewActivity {
 		n := m.board.shownCount(m)
 		if m.view == viewTree {
@@ -755,6 +766,8 @@ var viewKeys = map[viewKind][]keyHint{
 		{"shift ← →", "move", "move to the previous or next column (parents enter done on their own only if auto_move_to_done is on)", false},
 		{"shift ↑ ↓", "reorder", "reorder the card in its column, starting from the order shown (switches to manual order)", false},
 		{"s", "sort", "sort the columns by date, ID or story points, ascending or descending (saved for your user)", false},
+		{"space", "mark", "mark or unmark the selected card; the status line counts the marked cards, hidden ones excluded", false},
+		{"esc", "unmark all", "remove every mark (inside a popup, esc only closes the popup)", false},
 		{"enter", "details", "open the detail popup", false},
 		{"n", "new", "create an item", false},
 		{"e", "edit", "edit the selected item", false},
@@ -772,6 +785,8 @@ var viewKeys = map[viewKind][]keyHint{
 		{"↑ ↓", "navigate", "move between rows", false},
 		{"← →", "collapse / expand", "collapse or expand a branch (on a leaf, ← goes to the parent)", false},
 		{"x", "expand/collapse all", "close every branch when one is open, otherwise open them all", false},
+		{"space", "mark", "mark or unmark the selected card; the status line counts the marked cards, hidden ones excluded", false},
+		{"esc", "unmark all", "remove every mark (inside a popup, esc only closes the popup)", false},
 		{"enter", "details", "open the detail popup", false},
 		{"n", "new child", "create a child of the selected item, with the type the hierarchy suggests", false},
 		{"e", "edit", "edit the selected item", false},

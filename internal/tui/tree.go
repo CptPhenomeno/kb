@@ -414,8 +414,13 @@ func (t *treeState) renderRow(m *Model, r treeRow, c treeCols, titleW, w int, se
 	it := r.it
 	now := m.opts.Now()
 	mark := "  "
-	if selected {
+	switch {
+	case selected && m.isMarked(it.ID):
+		mark = m.th.fg(m.th.p.Accent).Render("▌") + m.th.fg(m.th.p.Accent).Bold(true).Render("✓")
+	case selected:
 		mark = m.th.fg(m.th.p.Accent).Render("▌ ")
+	case m.isMarked(it.ID):
+		mark = m.th.fg(m.th.p.Accent).Bold(true).Render("✓ ")
 	}
 	glyph := "·"
 	switch {
