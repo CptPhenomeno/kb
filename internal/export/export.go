@@ -96,24 +96,98 @@ func Markdown(snap *core.Snapshot, cards []*core.Item) string {
 	return b.String()
 }
 
-// CSVHeader is the header row of the CSV export. Later columns (hierarchy,
-// description, ...) are appended here and in csvRow.
-var CSVHeader = []string{"Issue Id", "Issue Type", "Summary", "Status"}
+// csvColumn is one CSV column: its header and how to fill it for a card.
+// Later columns (status, priority, description, ...) are added to csvColumns.
+type csvColumn struct {
+	header string
+	value  func(c *csvContext, it *core.Item) string
+}
 
-func csvRow(it *core.Item) []string {
-	return []string{it.ID, it.Type.String(), it.Title, it.Status.String()}
+// csvContext is what a column needs to know about the export: the board, the
+// exported set and the Jira placement of the card being written.
+type csvContext struct {
+	snap     *core.Snapshot
+	selected map[string]bool
+	jiraType string
+	parentID string
+}
+
+var csvColumns = []csvColumn{
+	{"Issue Id", func(_ *csvContext, it *core.Item) string { return it.ID }},
+	{"Issue Type", func(c *csvContext, _ *core.Item) string { return c.jiraType }},
+	{"Summary", func(_ *csvContext, it *core.Item) string { return it.Title }},
+	{"Status", func(_ *csvContext, it *core.Item) string { return it.Status.String() }},
+	{"Parent Id", func(c *csvContext, _ *core.Item) string { return c.parentID }},
+}
+
+// CSVHeader is the header row of the CSV export, derived from csvColumns.
+var CSVHeader = func() []string {
+	h := make([]string, len(csvColumns))
+	for i, c := range csvColumns {
+		h[i] = c.header
+	}
+	return h
+}()
+
+// placeInJira maps a card onto the three-level Jira hierarchy: its Jira
+// issue type and the ID of its Jira parent ("" when it has none or the parent
+// is not exported). ok is false for cards that get no row of their own (a
+// subtask of a task, which goes into its parent's description).
+func placeInJira(c *csvContext, it *core.Item) (jiraType, parentID string, ok bool) {
+	parent := c.snap.Get(it.Parent)
+	inExport := func(p *core.Item) string {
+		if p != nil && c.selected[p.ID] {
+			return p.ID
+		}
+		return ""
+	}
+	switch it.Type {
+	case core.TypeEpic:
+		return "Epic", "", true
+	case core.TypeStory:
+		return "Story", inExport(parent), true
+	case core.TypeTask:
+		if parent != nil && parent.Type == core.TypeStory && c.selected[parent.ID] {
+			return "Sub-task", parent.ID, true
+		}
+		return "Task", "", true
+	case core.TypeBug:
+		if parent != nil && parent.Type == core.TypeStory {
+			return "Bug", inExport(c.snap.Get(parent.Parent)), true
+		}
+		return "Bug", inExport(parent), true
+	case core.TypeSubtask:
+		if parent != nil && parent.Type == core.TypeBug {
+			return "Sub-task", inExport(parent), true
+		}
+	}
+	return "", "", false
 }
 
 // CSV renders the cards as an RFC 4180 CSV (UTF-8, CRLF line ends, fields
 // with commas, quotes or line breaks quoted): the header and one row per
-// card, in the order given.
-func CSV(cards []*core.Item) string {
+// card that has its own Jira issue, in the order given. snap resolves the
+// parents; cards is the exported set, so a parent outside it is left empty.
+func CSV(snap *core.Snapshot, cards []*core.Item) string {
+	selected := make(map[string]bool, len(cards))
+	for _, it := range cards {
+		selected[it.ID] = true
+	}
 	var b strings.Builder
 	w := csv.NewWriter(&b)
 	w.UseCRLF = true
 	_ = w.Write(CSVHeader)
 	for _, it := range cards {
-		_ = w.Write(csvRow(it))
+		ctx := &csvContext{snap: snap, selected: selected}
+		var ok bool
+		if ctx.jiraType, ctx.parentID, ok = placeInJira(ctx, it); !ok {
+			continue
+		}
+		row := make([]string, len(csvColumns))
+		for i, col := range csvColumns {
+			row[i] = col.value(ctx, it)
+		}
+		_ = w.Write(row)
 	}
 	w.Flush()
 	return b.String()

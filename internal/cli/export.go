@@ -61,7 +61,7 @@ epic. In markdown the columns list the exported cards in their real column.`,
 				}
 				body := export.Markdown(snap, cards)
 				if asCSV {
-					body = export.CSV(cards)
+					body = export.CSV(snap, cards)
 				}
 				if out == "-" || (asCSV && out == "") {
 					_, err := fmt.Fprint(c.app.Stdout, body)

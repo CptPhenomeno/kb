@@ -304,3 +304,27 @@ func TestExportStatusEmptyListIsAUsageError(t *testing.T) {
 		}
 	}
 }
+
+func TestExportCSVParentIdWhenTheParentIsOutside(t *testing.T) {
+	e := sampleBoard(t)
+	e.ok("add", "epic", "Billing")
+	e.ok("add", "story", "Invoices", "--parent", "KB-5")
+	e.ok("add", "task", "Render", "--parent", "KB-6")
+	e.ok("add", "subtask", "Margins", "--parent", "KB-7")
+	cell := func(args ...string) [][]string {
+		rows, err := csv.NewReader(strings.NewReader(e.ok(args...))).ReadAll()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+	if r := cell("export", "KB-6", "--csv"); r[1][0] != "KB-6" || r[1][1] != "Story" || r[1][4] != "" || r[2][1] != "Sub-task" || r[2][4] != "KB-6" {
+		t.Fatalf("story export: %q", r)
+	}
+	if r := cell("export", "KB-7", "--csv"); len(r) != 2 || r[1][1] != "Task" || r[1][4] != "" {
+		t.Fatalf("task export: %q", r)
+	}
+	if r := cell("export", "KB-8", "--csv"); len(r) != 1 {
+		t.Fatalf("subtask export: %q", r)
+	}
+}
