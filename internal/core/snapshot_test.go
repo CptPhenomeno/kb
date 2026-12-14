@@ -82,3 +82,11 @@ func TestFilterByStatusNeverClimbsAboveTheGivenCards(t *testing.T) {
 		t.Fatalf("got %s", joinIDs(got))
 	}
 }
+
+func TestParseStatusListRejectsAnEmptyList(t *testing.T) {
+	for _, v := range []string{"", ",", " | ,"} {
+		if _, err := ParseStatusList([]string{v}); err == nil || !strings.Contains(err.Error(), "at least one status") {
+			t.Fatalf("%q: err = %v", v, err)
+		}
+	}
+}

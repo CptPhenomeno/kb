@@ -154,7 +154,8 @@ func (s *Snapshot) Subtrees(ids ...string) []*Item {
 // ParseStatusList parses repeatable status flag values, each one a list of
 // status names separated by commas or pipes. The result accumulates every
 // value, without duplicates, in the order first given. An unknown name is an
-// ErrInvalidValue error that lists the allowed statuses.
+// ErrInvalidValue error that lists the allowed statuses; so is a list that
+// names no status at all (empty, or only separators and spaces).
 func ParseStatusList(values []string) ([]Status, error) {
 	var out []Status
 	seen := map[Status]bool{}
@@ -166,11 +167,7 @@ func ParseStatusList(values []string) ([]Status, error) {
 			}
 			st, err := ParseStatus(name)
 			if err != nil {
-				var allowed []string
-				for _, s := range Statuses() {
-					allowed = append(allowed, s.String())
-				}
-				return nil, fmt.Errorf("%w: unknown status %q; allowed: %s", ErrInvalidValue, name, strings.Join(allowed, ", "))
+				return nil, fmt.Errorf("%w: unknown status %q; allowed: %s", ErrInvalidValue, name, allowedStatuses())
 			}
 			if !seen[st] {
 				seen[st] = true
@@ -178,7 +175,18 @@ func ParseStatusList(values []string) ([]Status, error) {
 			}
 		}
 	}
+	if len(values) > 0 && len(out) == 0 {
+		return nil, fmt.Errorf("%w: give at least one status; allowed: %s", ErrInvalidValue, allowedStatuses())
+	}
 	return out, nil
+}
+
+func allowedStatuses() string {
+	var names []string
+	for _, s := range Statuses() {
+		names = append(names, s.String())
+	}
+	return strings.Join(names, ", ")
 }
 
 // FilterByStatus keeps, among cards, those whose status is in statuses plus

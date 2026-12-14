@@ -294,3 +294,13 @@ func TestExportMdStatusShowsOnlyMatchingCardsAndAncestors(t *testing.T) {
 		t.Fatalf("md:\n%s", out)
 	}
 }
+
+func TestExportStatusEmptyListIsAUsageError(t *testing.T) {
+	e := sampleBoard(t)
+	for _, v := range []string{"", ",", " | "} {
+		_, errOut := e.fail(1, "export", "--csv", "--status", v)
+		if !strings.Contains(errOut, "at least one status") {
+			t.Fatalf("%q: stderr: %s", v, errOut)
+		}
+	}
+}
