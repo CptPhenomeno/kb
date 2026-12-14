@@ -179,12 +179,68 @@ suggests tags, types and cards as you type: `↑/↓` choose, `enter` turns a ta
 type into an exact filter (`tag:api`, `type:bug`) and selects a card. You can
 type the filters by hand; quote a value with spaces, as in `tag:"a b"`.
 
+## Cards
+
+Every item type has a text format, so cards read the same whoever writes them:
+an epic is a brief (problem, goal, expected outcomes), a story a user story, a
+task a job story, a bug a report in the ISO 29119 style (what, where, how to
+reproduce, expected, actual, severity), and the acceptance criteria and tests
+are Gherkin lines (given, when, then, optionally and, but). The prompts are the
+words of the card itself (`When:`, `I want to:`), in Italian by default or in
+English.
+
+| Key | Values (the first is the default) |
+| --- | --- |
+| `cards.language` | `it`, `en` |
+| `cards.epic` | `epic-brief`, `free` |
+| `cards.story` | `user-story`, `job-story`, `free` |
+| `cards.task` | `job-story`, `user-story`, `free` |
+| `cards.bug` | `29119`, `free` |
+| `cards.subtask` | `free` |
+| `cards.criteria`, `cards.tests` | `gherkin`, `free` |
+
+They live in the `[cards]` section of the config files. The project file
+(`.kanban/config.toml`) wins over your user file, which wins over the default;
+`kb config` shows each value and its level.
+
+```sh
+kb config                                # every setting and where it comes from
+kb config set cards.language en          # for this project
+kb config set cards.task user-story --global   # for you, in every project
+kb config unset cards.task --global      # back to the next level
+```
+
+Create a card with guided questions:
+
+```sh
+kb card                                  # in a terminal: one question at a time
+kb card --type bug --title "Crash on save"   # flags answer their questions in advance
+kb card --yaml                           # print the plan entry for kb import, create nothing
+kb card --formats                        # the prompts of each format, in the configured language
+```
+
+Each question shows the allowed values and the default; a wrong answer asks
+again with the reason. Criteria and tests are asked one at a time, by parts,
+until an answer is empty. A bug asks plain questions, and its severity
+defaults to medium. Priority takes `high`, `medium`, `low` or the initial
+`h`, `m`, `l`. At the end kb shows the preview and asks to confirm; nothing is
+written before. Agents use `kb card --json`, a stateless protocol described in
+[docs/cli-json.md](docs/cli-json.md#card).
+
+In the TUI, `n` opens a create form that asks the fields of the format of the
+chosen type on the Details tab, with a live preview of the composed text. The
+Criteria and Tests tabs (`ctrl+←/→`) ask the Gherkin parts of each entry.
+
+Free text stays valid: `kb add` and `kb import` take any description, and
+the formats only apply to `kb card` and the create form. Choose `free` for a
+type to get a plain description there too.
+
 ## Configuration
 
 | Where | What |
 | ----- | ---- |
-| `.kanban/config.toml` | `prefix`, `claim_ttl` (default `15m`), the project's default `theme` and `auto_move_to_done`; versioned with the project. |
-| `$XDG_CONFIG_HOME/kb/config.toml` | Your own preferences, saved by the TUI: `theme`, `show_parents`, `board_sort`, `board_counter` (`cards` or `points`, switched with `#`), `command_bar` (`compact` or `full`, chosen from the palette; the default is compact). `auto_move_to_done` is not saved by the TUI: set it with `kb config set auto_move_to_done true\|false --global`. |
+| `.kanban/config.toml` | `prefix`, `claim_ttl` (default `15m`), the project's default `theme`, `auto_move_to_done` and the `[cards]` section (see [Cards](#cards)); versioned with the project. |
+| `$XDG_CONFIG_HOME/kb/config.toml` | Your own preferences, saved by the TUI: `theme`, `show_parents`, `board_sort`, `board_counter` (`cards` or `points`, switched with `#`), `command_bar` (`compact` or `full`, chosen from the palette; the default is compact). `auto_move_to_done` and the `[cards]` section are not saved by the TUI: set them with `kb config set <key> <value> --global`. |
 | `KB_ACTOR` | Who you are; defaults to `@<git user>`. Names starting with `@` are people, any other name is an agent. |
 | `KB_THEME` | Theme for this run, over the saved one. The default is `kb-neon-rain`. Dark: `kb-neon-rain`, `kb-synth-sunset`, `tokyo-night`, `catppuccin-mocha`, `gruvbox-dark`, `dracula`, `nord`, `solarized-dark`, `rose-pine`. Light: `kb-chrome-haze`, `kb-holo-dawn`, `catppuccin-latte`, `gruvbox-light`, `solarized-light`, `tokyo-night-day`, `dracula-alucard`, `rose-pine-dawn`, `nord-light`. |
 | `KB_DIR` | Use the board in this directory instead of looking for the project root. |

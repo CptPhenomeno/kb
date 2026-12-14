@@ -82,6 +82,33 @@ the spec. Write it in three parts:
 Titles name the outcome ("Token refresh"), not the activity ("Work on
 tokens"). Test names describe observable behavior ("rejects expired token").
 
+## Cards
+
+Items have a text format by type: epic-brief (epic), user-story (story),
+job-story (task), 29119 (bug), gherkin (criteria and tests); subtasks are free
+text. Choose them with kb config, the cards.* keys: cards.language (it or en),
+cards.epic, cards.story, cards.task, cards.bug, cards.subtask, cards.criteria,
+cards.tests. The project value wins over the global one, which wins over the
+default; "free" turns a format off.
+
+    kb config set cards.language en            # --global for your user config
+    kb config unset cards.language             # back to the next level
+    kb card                                    # guided questions on a terminal
+    kb card --yaml                             # print the plan entry, create nothing
+    kb card --formats --json                   # the fields and keywords to write in
+
+kb card asks one question at a time and shows a preview before creating. Bugs
+are asked as questions and severity defaults to medium; priority takes
+high, medium, low or h, m, l. Agents use the stateless protocol:
+
+    echo '{"type":"task","title":"Token refresh"}' | kb card --json
+    # prints {"question": {...}} until the answers are complete, then the
+    # preview; add "confirm": true to the answers to create the item
+
+Report each question to the person and never write the card text yourself: kb
+composes it. Free text stays valid: kb add and kb import accept any
+description. See docs/cli-json.md.
+
 ## Working loop (one task at a time)
 
     kb next --claim --json             # take the best available task or bug
@@ -125,7 +152,7 @@ Other commands:
     kb release <id>                    # give a task back
     kb add subtask "<title>" --parent <id>
     kb log --follow --json             # stream the events as JSON Lines
-    kb config                          # the effective auto_move_to_done and its source
+    kb config                          # the effective settings and their source
     kb config set auto_move_to_done false   # --global for your user config; kb config unset removes it
     kb sync [<id>] [--dry-run]         # realign parents with their children
 

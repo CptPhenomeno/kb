@@ -214,7 +214,9 @@ Question ids: `type`, `parent`, `title`, `field.<id>` (the fields of the format
 of the type, see `--formats`), `criteria.<n>.<part>` and `tests.<n>.<part>`
 (entry n, by part of the format; an empty first part ends the list), `points`,
 `priority`, `tags`, `spec`, `blocks`. Lists such as `tags` and `blocks` are
-comma separated. A key answered with an empty string takes the default, or
+comma separated. `priority` takes `high`, `medium`, `low` or `h`, `m`, `l`
+(default medium); the severity field of a bug defaults to medium. The formats
+and the language come from the `cards.*` keys of `kb config`. A key answered with an empty string takes the default, or
 leaves an optional question empty.
 
 While an answer is missing, the output is the next question:

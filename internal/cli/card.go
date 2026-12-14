@@ -33,10 +33,12 @@ func (c *cli) cardCmd() *cobra.Command {
 			"criteria or tests (one at a time, by parts, until an answer is empty), points,\n" +
 			"priority, tags, spec and blocks, one question at a time. Every question shows\n" +
 			"the allowed values and the default; an invalid answer repeats the question with\n" +
-			"the reason. The flags answer their questions in advance and those are skipped.\n" +
+			"the reason. Priority takes high, medium, low or h, m, l; a bug is asked as plain\n" +
+			"questions and its severity defaults to medium. The flags answer their questions in advance and those are skipped.\n" +
 			"At the end kb shows a preview and asks for confirmation: nothing is written\n" +
 			"before. The item is then created exactly as kb add does.\n\n" +
 			"The language and the formats come from kb config (the cards.* keys).\n" +
+			"kb add and kb import still accept any free text. --formats prints the prompts.\n" +
 			"With --yaml the confirmed item is printed in the plan format of kb import\n" +
 			"instead of being created. Questions and the preview go to stderr, so the\n" +
 			"output can be piped. kb card needs an interactive terminal.\n\n" +
