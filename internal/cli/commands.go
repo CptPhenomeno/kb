@@ -233,8 +233,9 @@ func (c *cli) showCmd() *cobra.Command {
 
 // listFlags select items in list.
 type listFlags struct {
-	status, typ, assignee, tag, label, parent, sort string
-	blocked, stale                                  bool
+	statuses                                []string
+	typ, assignee, tag, label, parent, sort string
+	blocked, stale                          bool
 }
 
 func (c *cli) listCmd() *cobra.Command {
@@ -258,7 +259,7 @@ func (c *cli) listCmd() *cobra.Command {
 		},
 	}
 	fl := cmd.Flags()
-	fl.StringVar(&f.status, "status", "", "only items in this status")
+	fl.StringArrayVar(&f.statuses, "status", nil, "only items in these statuses, comma or pipe separated, repeatable")
 	fl.StringVar(&f.typ, "type", "", "only items of this type")
 	fl.StringVar(&f.assignee, "assignee", "", "only items assigned to this actor")
 	fl.StringVar(&f.tag, "tag", "", "only items with this tag (exact name, any case)")
@@ -272,13 +273,16 @@ func (c *cli) listCmd() *cobra.Command {
 }
 
 func filterItems(s *Session, c *cli, snap *core.Snapshot, f listFlags) ([]*core.Item, error) {
-	var status *core.Status
-	if f.status != "" {
-		st, err := core.ParseStatus(f.status)
+	var statuses map[core.Status]bool
+	if len(f.statuses) > 0 {
+		list, err := core.ParseStatusList(f.statuses)
 		if err != nil {
-			return nil, err
+			return nil, &usageError{msg: err.Error()}
 		}
-		status = &st
+		statuses = map[core.Status]bool{}
+		for _, st := range list {
+			statuses[st] = true
+		}
 	}
 	var typ *core.Type
 	if f.typ != "" {
@@ -304,7 +308,7 @@ func filterItems(s *Session, c *cli, snap *core.Snapshot, f listFlags) ([]*core.
 	for _, it := range snap.Items() {
 		blocked, _ := core.Blockers(snap, it.ID)
 		switch {
-		case status != nil && it.Status != *status,
+		case statuses != nil && !statuses[it.Status],
 			typ != nil && it.Type != *typ,
 			f.assignee != "" && it.Assignee != f.assignee,
 			f.tag != "" && !slices.ContainsFunc(it.Tags, func(t string) bool { return core.TagKey(t) == core.TagKey(f.tag) }),
