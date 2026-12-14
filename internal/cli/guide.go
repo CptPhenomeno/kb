@@ -106,9 +106,10 @@ neither, and a task in review stays in review.
 Other commands:
 
     kb show <id>                       # the item with its history
-    kb list --json                     # filters: --status --type --tag --blocked --stale
+    kb list --json                     # filters: --status a,b|c --type --tag --blocked --stale
     kb list --stale                    # items in progress whose claim expired
     kb tree                            # the hierarchy with progress and points
+    kb export --csv KB-3 --status todo,doing   # CSV for Jira on stdout; --md writes .kanban/board.md; --out FILE
     kb add task "<title>" --tag api    # --tag is repeatable; edit --tag replaces the tags
     kb next --tag api                  # --tag also filters kb next
     kb tag list                        # tags with color and card count, by name

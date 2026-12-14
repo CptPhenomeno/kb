@@ -118,6 +118,8 @@ the moves are only reported and `dry_run` is `true`. `kb sync` applies both
 advance and regression whatever `auto_move_to_done` says; with `-q` it prints
 the moved ids, one per line.
 
+`kb export` has no `--json` output: it prints markdown or CSV.
+
 ## Other commands
 
 | Command | Output |

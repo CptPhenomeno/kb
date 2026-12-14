@@ -53,6 +53,24 @@ New items start in Backlog; `kb next` picks from To do, Doing and Review.
 `kb init --prefix API` chooses the ID prefix. `kb export` writes a readable
 `.kanban/board.md` that you can commit next to the code.
 
+## Exporting
+
+`kb export` writes the board in two formats:
+
+- `--md` (the default) writes a readable view to `.kanban/board.md`.
+- `--csv` prints a CSV file on stdout, ready for Jira (see
+  [Importing into Jira](docs/jira-import.md)).
+
+`--out FILE` writes to another file and `--out -` prints on stdout. Pass one or
+more IDs to export only those cards and their descendants, and `--status` to
+keep only some statuses, as a list separated by commas or pipes
+(`--status todo,doing`); the ancestors of the kept cards stay so the hierarchy
+holds. `kb list --status` takes the same list.
+
+In the TUI, `space` marks cards and `esc` clears the marks; `f` filters the
+board by status. `ctrl+p` › **Export** asks for the format, the scope (the
+marked cards or the visible board), the statuses and the file.
+
 ## Working with agents
 
 Paste the agent guide into the instructions your agents read:
@@ -143,6 +161,7 @@ actor.
 - **Activity**: each actor with its item, TDD phase and last write, beside
   the event stream; stale claims stand out and `a` releases them.
 
+`space` marks cards to act on together and `esc` clears the marks.
 Arrows navigate everywhere (no vim keys). `n` creates, `e` edits (`ctrl+e`
 opens `$EDITOR`), `d` deletes, `c` checks acceptance criteria, `a` claims or
 releases, `l` manages links, `/` searches, `f` filters, `t` picks a theme,

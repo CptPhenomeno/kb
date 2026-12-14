@@ -32,7 +32,13 @@ commas or pipes (--status backlog,todo or --status "todo|doing"); the flag can
 be repeated and the values add up. The ancestors of the kept cards are always
 exported with their own status, so the hierarchy stays whole, but never above
 the given IDs: with IDs they stop at those cards, without IDs they climb to the
-epic. In markdown the columns list the exported cards in their real column.`,
+epic. In markdown the columns list the exported cards in their real column.
+
+Examples:
+  kb export                              # .kanban/board.md
+  kb export --csv > board.csv            # the whole board as CSV
+  kb export --csv KB-3 KB-9 --out jira.csv
+  kb export --csv --status "todo|doing"`,
 		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, ids []string) error {
 			if md && asCSV {
