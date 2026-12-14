@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/csv"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -61,6 +62,60 @@ func TestExportGolden(t *testing.T) {
 	}
 }
 
+func TestExportCSVStdoutHasHeaderAndOneRowPerCard(t *testing.T) {
+	e := sampleBoard(t)
+	rows, err := csv.NewReader(strings.NewReader(e.ok("export", "--csv"))).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := len(e.jsonList(t))
+	if len(rows) != n+1 || rows[0][0] != "Issue Id" {
+		t.Fatalf("rows = %d, cards = %d", len(rows), n)
+	}
+}
+
+func TestExportCSVQuotesAwkwardTitles(t *testing.T) {
+	e := newEnv(t)
+	e.ok("add", "task", "a, \"b\"\nc")
+	rows, err := csv.NewReader(strings.NewReader(e.ok("export", "--csv", "--out", "-"))).ReadAll()
+	if err != nil || len(rows) != 2 || rows[1][2] != "a, \"b\"\nc" {
+		t.Fatalf("rows = %q err = %v", rows, err)
+	}
+}
+
+func TestExportCSVToFileReportsThePath(t *testing.T) {
+	e := sampleBoard(t)
+	path := filepath.Join(e.dir, "board.csv")
+	out := e.ok("export", "--csv", "--out", path)
+	if !strings.Contains(out, path) {
+		t.Fatalf("output = %q", out)
+	}
+	body, err := os.ReadFile(path)
+	if err != nil || !strings.HasPrefix(string(body), "Issue Id,") {
+		t.Fatalf("file = %q err = %v", body, err)
+	}
+}
+
+func TestExportMdAndCsvAreMutuallyExclusive(t *testing.T) {
+	e := sampleBoard(t)
+	e.fail(1, "export", "--md", "--csv")
+}
+
+func TestExportMdFlagWritesTheSameBoardFile(t *testing.T) {
+	e := sampleBoard(t)
+	e.ok("add", "bug", "CORS headers missing on 404", "--status", "todo")
+	path := filepath.Join(e.dir, ".kanban", "board.md")
+	e.ok("export")
+	first, _ := os.ReadFile(path)
+	golden(t, "export_md", string(first))
+	os.Remove(path)
+	e.ok("export", "--md")
+	second, _ := os.ReadFile(path)
+	if string(first) != string(second) {
+		t.Fatal("export --md differs from export")
+	}
+}
+
 func TestExportShowsTags(t *testing.T) {
 	e := sampleBoard(t)
 	e.ok("edit", "KB-3", "--tag", "api", "--tag", "Auth")
@@ -110,4 +165,13 @@ func TestLogShowsCriterionEditsAndRemovals(t *testing.T) {
 			t.Fatalf("log lacks %q:\n%s", want, out)
 		}
 	}
+}
+
+func (e *env) jsonList(t *testing.T) []any {
+	t.Helper()
+	var out []any
+	if err := json.Unmarshal([]byte(e.ok("--json", "list")), &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
 }
