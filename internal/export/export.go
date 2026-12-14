@@ -158,7 +158,11 @@ func placeInJira(c *csvContext, it *core.Item) (jiraType, parentID string, ok bo
 		return "Bug", inExport(parent), true
 	case core.TypeSubtask:
 		if parent != nil && parent.Type == core.TypeBug {
-			return "Sub-task", inExport(parent), true
+			if id := inExport(parent); id != "" {
+				return "Sub-task", id, true
+			}
+			// Jira cannot import a Sub-task without a parent.
+			return "Task", "", true
 		}
 	}
 	return "", "", false

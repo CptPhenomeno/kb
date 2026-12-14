@@ -104,10 +104,21 @@ func TestCSVParentsOutsideTheExportAreOmitted(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 	got = placement(t, snap, []*core.Item{snap.Get("BS")})
-	if got["BS"] != "Sub-task/" {
+	if got["BS"] != "Task/" {
 		t.Fatalf("got %v", got)
 	}
 	if got = placement(t, snap, []*core.Item{snap.Get("TS1")}); len(got) != 0 {
 		t.Fatalf("lone task subtask: %v", got)
+	}
+}
+
+func TestCSVNeverWritesAParentlessSubTask(t *testing.T) {
+	snap, items := hierarchy()
+	for _, cards := range [][]*core.Item{items, {snap.Get("BS")}, {snap.Get("T")}, snap.Subtrees("S"), snap.Subtrees("B")} {
+		for id, p := range placement(t, snap, cards) {
+			if strings.HasPrefix(p, "Sub-task/") && p == "Sub-task/" {
+				t.Errorf("%s is a Sub-task without a parent", id)
+			}
+		}
 	}
 }
