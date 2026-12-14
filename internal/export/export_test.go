@@ -4,6 +4,7 @@ import (
 	"encoding/csv"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/CptPhenomeno/kb/internal/core"
 )
@@ -199,10 +200,10 @@ func TestCSVBlocksRepeatsOnePerBlockedCard(t *testing.T) {
 	}
 	rels := []core.Relation{{From: "A", To: "B", Kind: core.RelBlocks}, {From: "A", To: "C", Kind: core.RelBlocks}}
 	h, rows := table(t, core.NewSnapshot(items, rels), items)
-	if g := cols(h, rows["A"], `Link "Blocks"`); strings.Join(g, "|") != "B|C" {
+	if g := cols(h, rows["A"], "Link Blocks"); strings.Join(g, "|") != "B|C" {
 		t.Fatalf("A = %q", g)
 	}
-	if g := cols(h, rows["B"], `Link "Blocks"`); strings.Join(g, "|") != "|" {
+	if g := cols(h, rows["B"], "Link Blocks"); strings.Join(g, "|") != "|" {
 		t.Fatalf("B = %q", g)
 	}
 }
@@ -214,14 +215,14 @@ func TestCSVBugRelatesToItsStory(t *testing.T) {
 	}
 	snap := core.NewSnapshot(items, nil)
 	h, rows := table(t, snap, items)
-	if g := cols(h, rows["B"], `Link "Relates"`); len(g) != 1 || g[0] != "S" {
+	if g := cols(h, rows["B"], "Link Relates"); len(g) != 1 || g[0] != "S" {
 		t.Fatalf("bug = %q", g)
 	}
-	if g := cols(h, rows["S"], `Link "Relates"`); len(g) != 1 || g[0] != "" {
+	if g := cols(h, rows["S"], "Link Relates"); len(g) != 1 || g[0] != "" {
 		t.Fatalf("story = %q", g)
 	}
 	h, rows = table(t, snap, items[1:])
-	if g := cols(h, rows["B"], `Link "Relates"`); len(g) != 0 {
+	if g := cols(h, rows["B"], "Link Relates"); len(g) != 0 {
 		t.Fatalf("story outside the export: %q", g)
 	}
 }
@@ -233,7 +234,7 @@ func TestCSVLinksOutsideTheExportAreOmitted(t *testing.T) {
 	}
 	snap := core.NewSnapshot(items, []core.Relation{{From: "A", To: "B", Kind: core.RelBlocks}})
 	h, rows := table(t, snap, items[:1])
-	if g := cols(h, rows["A"], `Link "Blocks"`); len(g) != 0 {
+	if g := cols(h, rows["A"], "Link Blocks"); len(g) != 0 {
 		t.Fatalf("blocks = %q", g)
 	}
 }
@@ -331,5 +332,68 @@ func TestDescriptionHeadingsFollowTheLanguage(t *testing.T) {
 		if !strings.Contains(got, h) {
 			t.Fatalf("missing %q in %q", h, got)
 		}
+	}
+}
+
+func TestCSVHeadersHaveNoPunctuation(t *testing.T) {
+	items := []*core.Item{
+		{ID: "S", Type: core.TypeStory, Title: "s", Tags: []string{"x"}},
+		{ID: "B", Type: core.TypeBug, Title: "b", Parent: "S"},
+		{ID: "A", Type: core.TypeTask, Title: "a"},
+	}
+	rels := []core.Relation{{From: "A", To: "B", Kind: core.RelBlocks}}
+	h, _ := table(t, core.NewSnapshot(items, rels), items)
+	seen := map[string]bool{}
+	for _, name := range h {
+		seen[name] = true
+		for _, r := range name {
+			if !unicode.IsLetter(r) && r != ' ' {
+				t.Fatalf("header %q has punctuation", name)
+			}
+		}
+	}
+	if !seen["Link Blocks"] || !seen["Link Relates"] {
+		t.Fatalf("header = %q", h)
+	}
+}
+
+// ids returns the Issue Id column in file order.
+func ids(t *testing.T, snap *core.Snapshot, cards []*core.Item) []string {
+	t.Helper()
+	rows, err := csv.NewReader(strings.NewReader(CSV(snap, cards, Options{}))).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, r := range rows[1:] {
+		out = append(out, r[0])
+	}
+	return out
+}
+
+func TestCSVParentRowPrecedesItsChildren(t *testing.T) {
+	// T was reparented under S, which comes later on the board.
+	items := []*core.Item{
+		{ID: "X", Type: core.TypeTask, Title: "x"},
+		{ID: "T", Type: core.TypeTask, Title: "t", Parent: "S"},
+		{ID: "Y", Type: core.TypeTask, Title: "y"},
+		{ID: "S", Type: core.TypeStory, Title: "s"},
+	}
+	got := strings.Join(ids(t, core.NewSnapshot(items, nil), items), ",")
+	if got != "X,S,T,Y" && got != "X,Y,S,T" {
+		t.Fatalf("order = %s", got)
+	}
+}
+
+func TestCSVKeepsBoardOrderWhenAlreadyHierarchical(t *testing.T) {
+	items := []*core.Item{
+		{ID: "Y", Type: core.TypeTask, Title: "y"},
+		{ID: "S", Type: core.TypeStory, Title: "s"},
+		{ID: "X", Type: core.TypeTask, Title: "x"},
+		{ID: "T", Type: core.TypeTask, Title: "t", Parent: "S"},
+	}
+	got := strings.Join(ids(t, core.NewSnapshot(items, nil), items), ",")
+	if got != "Y,S,X,T" {
+		t.Fatalf("order = %s", got)
 	}
 }

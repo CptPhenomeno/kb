@@ -154,7 +154,7 @@ var csvColumns = []csvColumn{
 		}
 		return out
 	}},
-	{`Link "Blocks"`, false, func(c *csvContext, it *core.Item) []string {
+	{"Link Blocks", false, func(c *csvContext, it *core.Item) []string {
 		var out []string
 		for _, r := range c.snap.Relations {
 			if r.Kind == core.RelBlocks && r.From == it.ID && c.selected[r.To] {
@@ -163,7 +163,7 @@ var csvColumns = []csvColumn{
 		}
 		return out
 	}},
-	{`Link "Relates"`, false, func(c *csvContext, it *core.Item) []string {
+	{"Link Relates", false, func(c *csvContext, it *core.Item) []string {
 		if it.Type != core.TypeBug {
 			return nil
 		}
@@ -220,7 +220,7 @@ func placeInJira(c *csvContext, it *core.Item) (jiraType, parentID string, ok bo
 
 // CSV renders the cards as an RFC 4180 CSV (UTF-8, CRLF line ends, fields
 // with commas, quotes or line breaks quoted): the header and one row per
-// card that has its own Jira issue, in the order given. snap resolves the
+// card that has its own Jira issue, in the order given, except that a row whose Jira parent comes later is moved just after that parent. snap resolves the
 // parents; cards is the exported set, so a parent outside it is left empty.
 func CSV(snap *core.Snapshot, cards []*core.Item, opts Options) string {
 	selected := make(map[string]bool, len(cards))
@@ -228,7 +228,11 @@ func CSV(snap *core.Snapshot, cards []*core.Item, opts Options) string {
 		selected[it.ID] = true
 	}
 	// values[r][g] are the values of column group g for row r.
-	var values [][][]string
+	type csvRow struct {
+		id, parent string
+		values     [][]string
+	}
+	var rows []csvRow
 	width := make([]int, len(csvColumns))
 	for _, it := range cards {
 		ctx := &csvContext{snap: snap, selected: selected, opts: opts}
@@ -241,7 +245,33 @@ func CSV(snap *core.Snapshot, cards []*core.Item, opts Options) string {
 			row[g] = col.values(ctx, it)
 			width[g] = max(width[g], len(row[g]))
 		}
-		values = append(values, row)
+		rows = append(rows, csvRow{it.ID, ctx.parentID, row})
+	}
+	// Jira wants a parent row before its children: keep the board order and
+	// hold back only the rows whose parent has not been written yet, each
+	// one moved to just after its parent.
+	inFile := make(map[string]bool, len(rows))
+	for _, r := range rows {
+		inFile[r.id] = true
+	}
+	var values [][][]string
+	written := make(map[string]bool, len(rows))
+	held := map[string][]csvRow{}
+	var emit func(r csvRow)
+	emit = func(r csvRow) {
+		values = append(values, r.values)
+		written[r.id] = true
+		for _, ch := range held[r.id] {
+			emit(ch)
+		}
+		delete(held, r.id)
+	}
+	for _, r := range rows {
+		if r.parent != "" && inFile[r.parent] && !written[r.parent] {
+			held[r.parent] = append(held[r.parent], r)
+			continue
+		}
+		emit(r)
 	}
 	for g, col := range csvColumns {
 		if col.single {
