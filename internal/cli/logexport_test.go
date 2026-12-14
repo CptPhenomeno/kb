@@ -318,10 +318,10 @@ func TestExportCSVParentIdWhenTheParentIsOutside(t *testing.T) {
 		}
 		return rows
 	}
-	if r := cell("export", "KB-6", "--csv"); r[1][0] != "KB-6" || r[1][1] != "Story" || r[1][4] != "" || r[2][1] != "Sub-task" || r[2][4] != "KB-6" {
+	if r := cell("export", "KB-6", "--csv"); r[1][0] != "KB-6" || r[1][1] != "Story" || r[1][5] != "" || r[2][1] != "Sub-task" || r[2][5] != "KB-6" {
 		t.Fatalf("story export: %q", r)
 	}
-	if r := cell("export", "KB-7", "--csv"); len(r) != 2 || r[1][1] != "Task" || r[1][4] != "" {
+	if r := cell("export", "KB-7", "--csv"); len(r) != 2 || r[1][1] != "Task" || r[1][5] != "" {
 		t.Fatalf("task export: %q", r)
 	}
 	if r := cell("export", "KB-8", "--csv"); len(r) != 1 {

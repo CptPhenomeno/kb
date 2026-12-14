@@ -23,7 +23,7 @@ func TestCSVRoundTripsThroughRFC4180Reader(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 3 || strings.Join(rows[0], "|") != "Issue Id|Issue Type|Summary|Status|Parent Id" {
+	if len(rows) != 3 || strings.Join(rows[0], "|") != "Issue Id|Issue Type|Summary|Status|Priority|Parent Id|Story Points" {
 		t.Fatalf("rows = %q", rows)
 	}
 	if rows[2][2] != "Needs, \"quotes\"\nand a newline" || rows[2][0] != "KB-2" {
@@ -67,7 +67,7 @@ func placement(t *testing.T, snap *core.Snapshot, cards []*core.Item) map[string
 	}
 	got := map[string]string{}
 	for _, r := range rows[1:] {
-		got[r[0]] = r[1] + "/" + r[4]
+		got[r[0]] = r[1] + "/" + r[5]
 	}
 	return got
 }
@@ -120,5 +120,120 @@ func TestCSVNeverWritesAParentlessSubTask(t *testing.T) {
 				t.Errorf("%s is a Sub-task without a parent", id)
 			}
 		}
+	}
+}
+
+// table exports cards and returns the header and the rows by Issue Id.
+func table(t *testing.T, snap *core.Snapshot, cards []*core.Item) ([]string, map[string][]string) {
+	t.Helper()
+	rows, err := csv.NewReader(strings.NewReader(CSV(snap, cards))).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := map[string][]string{}
+	for _, r := range rows[1:] {
+		by[r[0]] = r
+	}
+	return rows[0], by
+}
+
+// cols returns the values of every column called name, in order.
+func cols(header, row []string, name string) []string {
+	var out []string
+	for i, h := range header {
+		if h == name {
+			out = append(out, row[i])
+		}
+	}
+	return out
+}
+
+func TestCSVStatusAndPriorityUseBoardLabels(t *testing.T) {
+	items := []*core.Item{{ID: "A", Type: core.TypeTask, Status: core.StatusDoing, Priority: core.PriorityHigh, Title: "a"}}
+	h, rows := table(t, core.NewSnapshot(items, nil), items)
+	if g := cols(h, rows["A"], "Status"); len(g) != 1 || g[0] != "In progress" {
+		t.Fatalf("status = %q", g)
+	}
+	if g := cols(h, rows["A"], "Priority"); len(g) != 1 || g[0] != "High" {
+		t.Fatalf("priority = %q", g)
+	}
+}
+
+func TestCSVStoryPointsAreOnlyTheCardsOwn(t *testing.T) {
+	items := []*core.Item{
+		{ID: "S", Type: core.TypeStory, Title: "s"},
+		{ID: "T1", Type: core.TypeTask, Title: "t1", Parent: "S", Points: 3},
+		{ID: "T2", Type: core.TypeTask, Title: "t2"},
+	}
+	h, rows := table(t, core.NewSnapshot(items, nil), items)
+	if g := cols(h, rows["S"], "Story Points"); len(g) != 1 || g[0] != "" {
+		t.Fatalf("story = %q", g)
+	}
+	if g := cols(h, rows["T2"], "Story Points"); len(g) != 1 || g[0] != "" {
+		t.Fatalf("task = %q", g)
+	}
+	if g := cols(h, rows["T1"], "Story Points"); len(g) != 1 || g[0] != "3" {
+		t.Fatalf("pointed task = %q", g)
+	}
+}
+
+func TestCSVLabelsRepeatAsManyTimesAsTheRichestRow(t *testing.T) {
+	items := []*core.Item{
+		{ID: "A", Type: core.TypeTask, Title: "a", Tags: []string{"front end", "api"}},
+		{ID: "B", Type: core.TypeTask, Title: "b", Tags: []string{"api"}},
+	}
+	h, rows := table(t, core.NewSnapshot(items, nil), items)
+	if g := cols(h, rows["A"], "Labels"); strings.Join(g, "|") != "front-end|api" {
+		t.Fatalf("A = %q", g)
+	}
+	if g := cols(h, rows["B"], "Labels"); strings.Join(g, "|") != "api|" {
+		t.Fatalf("B = %q", g)
+	}
+}
+
+func TestCSVBlocksRepeatsOnePerBlockedCard(t *testing.T) {
+	items := []*core.Item{
+		{ID: "A", Type: core.TypeTask, Title: "a"},
+		{ID: "B", Type: core.TypeTask, Title: "b"},
+		{ID: "C", Type: core.TypeTask, Title: "c"},
+	}
+	rels := []core.Relation{{From: "A", To: "B", Kind: core.RelBlocks}, {From: "A", To: "C", Kind: core.RelBlocks}}
+	h, rows := table(t, core.NewSnapshot(items, rels), items)
+	if g := cols(h, rows["A"], `Link "Blocks"`); strings.Join(g, "|") != "B|C" {
+		t.Fatalf("A = %q", g)
+	}
+	if g := cols(h, rows["B"], `Link "Blocks"`); strings.Join(g, "|") != "|" {
+		t.Fatalf("B = %q", g)
+	}
+}
+
+func TestCSVBugRelatesToItsStory(t *testing.T) {
+	items := []*core.Item{
+		{ID: "S", Type: core.TypeStory, Title: "s"},
+		{ID: "B", Type: core.TypeBug, Title: "b", Parent: "S"},
+	}
+	snap := core.NewSnapshot(items, nil)
+	h, rows := table(t, snap, items)
+	if g := cols(h, rows["B"], `Link "Relates"`); len(g) != 1 || g[0] != "S" {
+		t.Fatalf("bug = %q", g)
+	}
+	if g := cols(h, rows["S"], `Link "Relates"`); len(g) != 1 || g[0] != "" {
+		t.Fatalf("story = %q", g)
+	}
+	h, rows = table(t, snap, items[1:])
+	if g := cols(h, rows["B"], `Link "Relates"`); len(g) != 0 {
+		t.Fatalf("story outside the export: %q", g)
+	}
+}
+
+func TestCSVLinksOutsideTheExportAreOmitted(t *testing.T) {
+	items := []*core.Item{
+		{ID: "A", Type: core.TypeTask, Status: core.StatusTodo, Title: "a"},
+		{ID: "B", Type: core.TypeTask, Status: core.StatusDone, Title: "b"},
+	}
+	snap := core.NewSnapshot(items, []core.Relation{{From: "A", To: "B", Kind: core.RelBlocks}})
+	h, rows := table(t, snap, items[:1])
+	if g := cols(h, rows["A"], `Link "Blocks"`); len(g) != 0 {
+		t.Fatalf("blocks = %q", g)
 	}
 }

@@ -6,6 +6,7 @@ package export
 import (
 	"encoding/csv"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/CptPhenomeno/kb/internal/core"
@@ -96,11 +97,17 @@ func Markdown(snap *core.Snapshot, cards []*core.Item) string {
 	return b.String()
 }
 
-// csvColumn is one CSV column: its header and how to fill it for a card.
-// Later columns (status, priority, description, ...) are added to csvColumns.
+// csvColumn is one CSV column group: its header and how to fill it for a
+// card. A group is repeated when a card can have several values (labels,
+// links): values returns every value of the card, and the group is written as
+// many times as the row with the most values needs, shorter rows padded with
+// empty cells. A group no row has a value for is left out of the file. Fixed
+// groups (single) always take one column. New columns (description, ...) are
+// added to csvColumns.
 type csvColumn struct {
 	header string
-	value  func(c *csvContext, it *core.Item) string
+	single bool
+	values func(c *csvContext, it *core.Item) []string
 }
 
 // csvContext is what a column needs to know about the export: the board, the
@@ -112,22 +119,56 @@ type csvContext struct {
 	parentID string
 }
 
-var csvColumns = []csvColumn{
-	{"Issue Id", func(_ *csvContext, it *core.Item) string { return it.ID }},
-	{"Issue Type", func(c *csvContext, _ *core.Item) string { return c.jiraType }},
-	{"Summary", func(_ *csvContext, it *core.Item) string { return it.Title }},
-	{"Status", func(_ *csvContext, it *core.Item) string { return it.Status.String() }},
-	{"Parent Id", func(c *csvContext, _ *core.Item) string { return c.parentID }},
+// one wraps a value-per-card function as a fixed single column.
+func one(header string, f func(c *csvContext, it *core.Item) string) csvColumn {
+	return csvColumn{header, true, func(c *csvContext, it *core.Item) []string { return []string{f(c, it)} }}
 }
 
-// CSVHeader is the header row of the CSV export, derived from csvColumns.
-var CSVHeader = func() []string {
-	h := make([]string, len(csvColumns))
-	for i, c := range csvColumns {
-		h[i] = c.header
-	}
-	return h
-}()
+var csvColumns = []csvColumn{
+	one("Issue Id", func(_ *csvContext, it *core.Item) string { return it.ID }),
+	one("Issue Type", func(c *csvContext, _ *core.Item) string { return c.jiraType }),
+	one("Summary", func(_ *csvContext, it *core.Item) string { return it.Title }),
+	one("Status", func(_ *csvContext, it *core.Item) string { return it.Status.Label() }),
+	one("Priority", func(_ *csvContext, it *core.Item) string { return priorityLabel(it.Priority) }),
+	one("Parent Id", func(c *csvContext, _ *core.Item) string { return c.parentID }),
+	// Stories and epics have no points of their own: theirs are derived.
+	one("Story Points", func(_ *csvContext, it *core.Item) string {
+		if it.Points == 0 {
+			return ""
+		}
+		return strconv.Itoa(it.Points)
+	}),
+	{"Labels", false, func(_ *csvContext, it *core.Item) []string {
+		out := make([]string, len(it.Tags))
+		for i, t := range it.Tags {
+			out[i] = strings.ReplaceAll(t, " ", "-")
+		}
+		return out
+	}},
+	{`Link "Blocks"`, false, func(c *csvContext, it *core.Item) []string {
+		var out []string
+		for _, r := range c.snap.Relations {
+			if r.Kind == core.RelBlocks && r.From == it.ID && c.selected[r.To] {
+				out = append(out, r.To)
+			}
+		}
+		return out
+	}},
+	{`Link "Relates"`, false, func(c *csvContext, it *core.Item) []string {
+		if it.Type != core.TypeBug {
+			return nil
+		}
+		if p := c.snap.Get(it.Parent); p != nil && p.Type == core.TypeStory && c.selected[p.ID] {
+			return []string{p.ID}
+		}
+		return nil
+	}},
+}
+
+func priorityLabel(p core.Priority) string {
+	s := p.String()
+	return strings.ToUpper(s[:1]) + s[1:]
+}
 
 // placeInJira maps a card onto the three-level Jira hierarchy: its Jira
 // issue type and the ID of its Jira parent ("" when it has none or the parent
@@ -177,21 +218,46 @@ func CSV(snap *core.Snapshot, cards []*core.Item) string {
 	for _, it := range cards {
 		selected[it.ID] = true
 	}
-	var b strings.Builder
-	w := csv.NewWriter(&b)
-	w.UseCRLF = true
-	_ = w.Write(CSVHeader)
+	// values[r][g] are the values of column group g for row r.
+	var values [][][]string
+	width := make([]int, len(csvColumns))
 	for _, it := range cards {
 		ctx := &csvContext{snap: snap, selected: selected}
 		var ok bool
 		if ctx.jiraType, ctx.parentID, ok = placeInJira(ctx, it); !ok {
 			continue
 		}
-		row := make([]string, len(csvColumns))
-		for i, col := range csvColumns {
-			row[i] = col.value(ctx, it)
+		row := make([][]string, len(csvColumns))
+		for g, col := range csvColumns {
+			row[g] = col.values(ctx, it)
+			width[g] = max(width[g], len(row[g]))
 		}
-		_ = w.Write(row)
+		values = append(values, row)
+	}
+	for g, col := range csvColumns {
+		if col.single {
+			width[g] = 1
+		}
+	}
+	var b strings.Builder
+	w := csv.NewWriter(&b)
+	w.UseCRLF = true
+	var header []string
+	for g, col := range csvColumns {
+		for range width[g] {
+			header = append(header, col.header)
+		}
+	}
+	_ = w.Write(header)
+	for _, row := range values {
+		var out []string
+		for g := range csvColumns {
+			out = append(out, row[g]...)
+			for range width[g] - len(row[g]) {
+				out = append(out, "")
+			}
+		}
+		_ = w.Write(out)
 	}
 	w.Flush()
 	return b.String()
