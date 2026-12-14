@@ -244,3 +244,53 @@ func TestExportMdColumnsListOnlyTheExportedCards(t *testing.T) {
 		t.Fatalf("columns:\n%s", cols)
 	}
 }
+
+func TestExportStatusDropsDoneCardsThatAreNotAncestors(t *testing.T) {
+	e := sampleBoard(t)
+	e.ok("add", "epic", "Billing", "--status", "done")
+	got := exportedIDs(t, e.ok("export", "--csv", "--status", "backlog,todo,doing,review"))
+	if strings.Join(got, ",") != "KB-1,KB-2,KB-3,KB-4" {
+		t.Fatalf("ids = %v", got)
+	}
+}
+
+func TestExportStatusPipeEqualsRepeatedFlag(t *testing.T) {
+	e := sampleBoard(t)
+	a := e.ok("export", "--csv", "--status", "todo|doing")
+	b := e.ok("export", "--csv", "--status", "todo", "--status", "doing")
+	if a != b {
+		t.Fatalf("pipe:\n%s\nrepeated:\n%s", a, b)
+	}
+}
+
+func TestExportStatusUnknownIsAUsageError(t *testing.T) {
+	e := sampleBoard(t)
+	_, errOut := e.fail(1, "export", "--csv", "--status", "todo,chiuso")
+	if !strings.Contains(errOut, "chiuso") || !strings.Contains(errOut, "backlog, todo, doing, review, done") {
+		t.Fatalf("stderr: %s", errOut)
+	}
+}
+
+func TestExportStatusKeepsAncestorsWithTheirStatus(t *testing.T) {
+	e := sampleBoard(t)
+	rows := e.ok("export", "--csv", "--status", "todo")
+	if got := exportedIDs(t, rows); strings.Join(got, ",") != "KB-1,KB-2,KB-4" {
+		t.Fatalf("ids = %v\n%s", got, rows)
+	}
+}
+
+func TestExportStatusWithIDDoesNotClimbAboveIt(t *testing.T) {
+	e := sampleBoard(t)
+	got := exportedIDs(t, e.ok("export", "KB-2", "--csv", "--status", "todo"))
+	if strings.Join(got, ",") != "KB-2,KB-4" {
+		t.Fatalf("ids = %v", got)
+	}
+}
+
+func TestExportMdStatusShowsOnlyMatchingCardsAndAncestors(t *testing.T) {
+	e := sampleBoard(t)
+	out := e.ok("export", "--status", "todo", "--out", "-")
+	if strings.Contains(out, "KB-3") || !strings.Contains(out, "KB-4") || !strings.Contains(out, "KB-1") {
+		t.Fatalf("md:\n%s", out)
+	}
+}

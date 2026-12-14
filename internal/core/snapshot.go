@@ -2,6 +2,7 @@ package core
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -143,6 +144,67 @@ func (s *Snapshot) Subtrees(ids ...string) []*Item {
 	}
 	var out []*Item
 	for _, it := range s.Items() {
+		if keep[it.ID] {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+// ParseStatusList parses repeatable status flag values, each one a list of
+// status names separated by commas or pipes. The result accumulates every
+// value, without duplicates, in the order first given. An unknown name is an
+// ErrInvalidValue error that lists the allowed statuses.
+func ParseStatusList(values []string) ([]Status, error) {
+	var out []Status
+	seen := map[Status]bool{}
+	for _, v := range values {
+		for _, name := range strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == '|' }) {
+			name = strings.TrimSpace(name)
+			if name == "" {
+				continue
+			}
+			st, err := ParseStatus(name)
+			if err != nil {
+				var allowed []string
+				for _, s := range Statuses() {
+					allowed = append(allowed, s.String())
+				}
+				return nil, fmt.Errorf("%w: unknown status %q; allowed: %s", ErrInvalidValue, name, strings.Join(allowed, ", "))
+			}
+			if !seen[st] {
+				seen[st] = true
+				out = append(out, st)
+			}
+		}
+	}
+	return out, nil
+}
+
+// FilterByStatus keeps, among cards, those whose status is in statuses plus
+// their ancestors, and never a card outside cards: ancestors are only taken
+// from the given set, so they stop at the roots of a subtree selection (with
+// the whole board they climb to the root). The result keeps board order.
+func (s *Snapshot) FilterByStatus(cards []*Item, statuses []Status) []*Item {
+	in := make(map[string]bool, len(cards))
+	for _, it := range cards {
+		in[it.ID] = true
+	}
+	want := make(map[Status]bool, len(statuses))
+	for _, st := range statuses {
+		want[st] = true
+	}
+	keep := make(map[string]bool)
+	for _, it := range cards {
+		if !want[it.Status] {
+			continue
+		}
+		for cur := it; cur != nil && in[cur.ID] && !keep[cur.ID]; cur = s.items[cur.Parent] {
+			keep[cur.ID] = true
+		}
+	}
+	var out []*Item
+	for _, it := range cards {
 		if keep[it.ID] {
 			out = append(out, it)
 		}

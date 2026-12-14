@@ -40,8 +40,16 @@ func Markdown(snap *core.Snapshot, cards []*core.Item) string {
 		if len(it.Tags) > 0 {
 			extra = append(extra, "tags: "+strings.Join(it.Tags, ", "))
 		}
-		if blocked, by := core.Blockers(snap, it.ID); blocked {
-			extra = append(extra, "blocked by "+strings.Join(by, ", "))
+		if _, by := core.Blockers(snap, it.ID); len(by) > 0 {
+			var kept []string
+			for _, id := range by {
+				if selected[id] {
+					kept = append(kept, id)
+				}
+			}
+			if len(kept) > 0 {
+				extra = append(extra, "blocked by "+strings.Join(kept, ", "))
+			}
 		}
 		if len(extra) > 0 {
 			fmt.Fprintf(&b, " (%s)", strings.Join(extra, ", "))
