@@ -239,11 +239,36 @@ type to get a plain description there too.
 
 | Where | What |
 | ----- | ---- |
-| `.kanban/config.toml` | `prefix`, `claim_ttl` (default `15m`), the project's default `theme`, `auto_move_to_done` and the `[cards]` section (see [Cards](#cards)); versioned with the project. |
-| `$XDG_CONFIG_HOME/kb/config.toml` | Your own preferences, saved by the TUI: `theme`, `show_parents`, `board_sort`, `board_counter` (`cards` or `points`, switched with `#`), `command_bar` (`compact` or `full`, chosen from the palette; the default is compact). `auto_move_to_done` and the `[cards]` section are not saved by the TUI: set them with `kb config set <key> <value> --global`. |
+| `.kanban/config.toml` | `prefix`, `claim_ttl` (default `15m`), the project's default `theme`, `auto_move_to_done` the `[cards]` section (see [Cards](#cards)) and the `[tui]` section (see [Start view and Tree](#start-view-and-tree)); versioned with the project. |
+| `$XDG_CONFIG_HOME/kb/config.toml` | Your own preferences, saved by the TUI: `theme`, `show_parents`, `board_sort`, `board_counter` (`cards` or `points`, switched with `#`), `command_bar` (`compact` or `full`, chosen from the palette; the default is compact). `auto_move_to_done` and the `[cards]` section are not saved by the TUI: set them with `kb config set <key> <value> --global`. The `[tui]` keys `tui.start_view` and `tui.tree_collapsed` are saved by the palette entries `Start view…` and `Tree at start…`, or set the same way. |
 | `KB_ACTOR` | Who you are; defaults to `@<git user>`. Names starting with `@` are people, any other name is an agent. |
 | `KB_THEME` | Theme for this run, over the saved one. The default is `kb-neon-rain`. Dark: `kb-neon-rain`, `kb-synth-sunset`, `tokyo-night`, `catppuccin-mocha`, `gruvbox-dark`, `dracula`, `nord`, `solarized-dark`, `rose-pine`. Light: `kb-chrome-haze`, `kb-holo-dawn`, `catppuccin-latte`, `gruvbox-light`, `solarized-light`, `tokyo-night-day`, `dracula-alucard`, `rose-pine-dawn`, `nord-light`. |
 | `KB_DIR` | Use the board in this directory instead of looking for the project root. |
+
+### Start view and Tree
+
+| Key | Values (the first is the default except where noted) |
+| --- | --- |
+| `tui.start_view` | `board` (default), `tree`, `activity`: the view the TUI opens on |
+| `tui.tree_collapsed` | `done` (default), `none`, `all`: which Tree branches start closed: those of finished cards, none, or all |
+
+They live in the `[tui]` section of the config files and resolve like
+`[cards]`: the project file wins over your user file, which wins over the
+default. `kb config` shows each value and its level, and `kb config set
+tui.start_view tree --global` or `kb config unset tui.start_view` change it
+from the shell.
+
+In the TUI, `ctrl+p` offers two entries for the same choices:
+
+- **Start view…** opens a popup to pick the view kb opens on next time. The
+  view you are on does not change.
+- **Tree at start…** opens a popup to pick `Expand all`, `Collapse done` or
+  `Collapse all`. It applies to the Tree at once and is also the choice for
+  the next start.
+
+Both save to your user config. If the project file sets the same key, the
+project wins: the popup says so before you choose, and the notice after the
+choice says it was saved globally while the project value still applies.
 
 ### auto_move_to_done
 

@@ -357,3 +357,47 @@ func TestCLIJSONDocumentsConfigAndSync(t *testing.T) {
 		}
 	}
 }
+
+// kb config --help lists the tui.* keys with their allowed values.
+func TestConfigHelpListsTUIKeysWithValues(t *testing.T) {
+	root := (&cli{app: DefaultApp()}).rootCmd()
+	c, _, err := root.Find([]string{"config"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"tui.start_view", "board, tree, activity", "tui.tree_collapsed", "done, none, all",
+	} {
+		if !strings.Contains(c.Long, want) {
+			t.Errorf("kb config --help does not mention %q", want)
+		}
+	}
+}
+
+// The README table and section explain the tui.* keys and the palette entries.
+func TestReadmeDocumentsTUIKeysAndPalette(t *testing.T) {
+	raw, err := os.ReadFile("../../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"`tui.start_view`", "`tui.tree_collapsed`", "[tui]", "Start view…", "Tree at start…",
+	} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("README does not mention %q", want)
+		}
+	}
+}
+
+// docs/cli-json.md shows tui.* keys in the kb config --json example.
+func TestCLIJSONDocumentsTUIConfigKeys(t *testing.T) {
+	raw, err := os.ReadFile("../../docs/cli-json.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"tui.start_view": {"value": "board", "source": "default"}`, `"tui.tree_collapsed"`} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("docs/cli-json.md does not mention %q", want)
+		}
+	}
+}

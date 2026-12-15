@@ -85,17 +85,26 @@ when nothing moved), and a parent that regressed always is.
 
 ## Config
 
-`kb config --json` prints the effective value of `auto_move_to_done` and where
-it comes from:
+`kb config --json` prints the effective value of every setting and where it
+comes from: `auto_move_to_done`, the `cards.*` keys and the `tui.*` keys
+(the `cards.*` ones are cut here):
 
 ```json
-{"auto_move_to_done": {"value": true, "source": "default"}}
+{
+  "auto_move_to_done": {"value": true, "source": "default"},
+  "cards.language": {"value": "it", "source": "default"},
+  "tui.start_view": {"value": "board", "source": "default"},
+  "tui.tree_collapsed": {"value": "done", "source": "default"}
+}
 ```
 
 `source` is `project` (`.kanban/config.toml`), `global` (the user config) or
-`default`; outside a board `project` is simply never the source.
-`kb config set auto_move_to_done true|false [--global]` and `kb config unset
-auto_move_to_done [--global]` confirm the change:
+`default`; outside a board `project` is simply never the source. `value` is a
+boolean for `auto_move_to_done` and a string for the other keys:
+`tui.start_view` is `board`, `tree` or `activity`, and `tui.tree_collapsed`
+is `done`, `none` or `all`.
+`kb config set <key> <value> [--global]` and `kb config unset <key>
+[--global]` (`auto_move_to_done` takes `true|false`) confirm the change:
 
 ```json
 {"key": "auto_move_to_done", "level": "project", "value": false}

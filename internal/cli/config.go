@@ -48,6 +48,7 @@ func (c *cli) configCmd() *cobra.Command {
 			"[cards] section of the config files. The tui.* keys (tui.start_view,\n" +
 			"tui.tree_collapsed) are the [tui] section and resolve the same way. Outside a board the\n" +
 			"project level is simply absent. set and unset need a board unless --global is given.\n" +
+			"Allowed values:\n" + sectionValuesHelp() + "\n" +
 			configKeysHint + ".",
 		Args: unknownCommand,
 		RunE: func(*cobra.Command, []string) error { return c.configShow() },
