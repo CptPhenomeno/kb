@@ -149,7 +149,7 @@ func (c *cli) configSetCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "set <key> <value> [--global]",
 		Short: "Set a key in the project config, or in the user config with --global",
-		Long: "Set auto_move_to_done (true or false) a cards.* or tui.* key (one of its allowed values:\n" +
+		Long: "Set auto_move_to_done (true or false), or a cards.* or tui.* key (one of its allowed values:\n" +
 			sectionValuesHelp() + ").\n" + configKeysHint + ".",
 		Args: args(2, 2),
 		RunE: func(cmd *cobra.Command, a []string) error {

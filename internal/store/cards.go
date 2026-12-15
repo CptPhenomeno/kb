@@ -287,8 +287,8 @@ func SetProjectConfigKey(path, name, value string) error {
 }
 
 // UnsetProjectConfigKey removes a [cards] or [tui] key from the project
-// config at path, leaving everything else as it is. The file is untouched when the key or
-// the file is absent.
+// config at path, leaving everything else as it is. The file is untouched
+// when the key or the file is absent.
 func UnsetProjectConfigKey(path, name string) error {
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
