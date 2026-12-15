@@ -12,28 +12,52 @@ import (
 	"github.com/CptPhenomeno/kb/internal/core"
 )
 
-// CardsKey describes one key of the [cards] section.
-type CardsKey struct {
-	Name    string   // Full name, e.g. "cards.language".
+// Sections of the config files that hold keys with a closed set of values.
+const (
+	sectionCards = "cards"
+	sectionTUI   = "tui"
+)
+
+// ConfigKey describes one key of a section ([cards] or [tui]). Both sections
+// share the same mechanism: closed values, the first one the default, and
+// resolution project, then global, then default.
+type ConfigKey struct {
+	Name    string   // Full name, e.g. "cards.language" or "tui.start_view".
 	Allowed []string // Allowed values; the first one is the default.
+}
+
+// CardsKey is a key of the [cards] section.
+type CardsKey = ConfigKey
+
+// Section is the config section the key lives in, the part of the name
+// before the dot.
+func (k ConfigKey) Section() string {
+	sec, _, _ := strings.Cut(k.Name, ".")
+	return sec
+}
+
+// Short is the key name inside its section, e.g. "language".
+func (k ConfigKey) Short() string {
+	_, short, _ := strings.Cut(k.Name, ".")
+	return short
 }
 
 // formatKey builds a key that allows the given formats, the first being the
 // default. The format names are defined by core alone: naming one it does
 // not define is a programming error, caught when the package loads.
-func formatKey(name string, formats ...string) CardsKey {
+func formatKey(name string, formats ...string) ConfigKey {
 	known := core.CardFormats()
 	for _, f := range formats {
 		if !slices.Contains(known, f) {
 			panic(fmt.Sprintf("%s allows %q, which core does not define as a card format", name, f))
 		}
 	}
-	return CardsKey{Name: name, Allowed: formats}
+	return ConfigKey{Name: name, Allowed: formats}
 }
 
 // CardsKeys lists the cards.* keys in display order. Formats and languages
 // come from core; each key only states which of them it allows.
-var CardsKeys = []CardsKey{
+var CardsKeys = []ConfigKey{
 	{"cards.language", core.CardLanguages()},
 	formatKey("cards.epic", core.FormatEpicBrief, core.FormatFree),
 	formatKey("cards.story", core.FormatUserStory, core.FormatJobStory, core.FormatFree),
@@ -44,21 +68,40 @@ var CardsKeys = []CardsKey{
 	formatKey("cards.tests", core.FormatGherkin, core.FormatFree),
 }
 
-// CardsKeyByName returns the cards key with that full name.
-func CardsKeyByName(name string) (CardsKey, bool) {
-	for _, k := range CardsKeys {
+// TUIKeys lists the tui.* keys in display order.
+var TUIKeys = []ConfigKey{
+	{"tui.start_view", []string{"board", "tree", "activity"}},
+	{"tui.tree_collapsed", []string{"done", "none", "all"}},
+}
+
+// sectionKeys returns the keys of a section.
+func sectionKeys(section string) []ConfigKey {
+	if section == sectionTUI {
+		return TUIKeys
+	}
+	return CardsKeys
+}
+
+func keyByName(keys []ConfigKey, name string) (ConfigKey, bool) {
+	for _, k := range keys {
 		if k.Name == name {
 			return k, true
 		}
 	}
-	return CardsKey{}, false
+	return ConfigKey{}, false
 }
 
+// CardsKeyByName returns the cards key with that full name.
+func CardsKeyByName(name string) (ConfigKey, bool) { return keyByName(CardsKeys, name) }
+
+// TUIKeyByName returns the tui key with that full name.
+func TUIKeyByName(name string) (ConfigKey, bool) { return keyByName(TUIKeys, name) }
+
 // Default is the value used when no file sets the key.
-func (k CardsKey) Default() string { return k.Allowed[0] }
+func (k ConfigKey) Default() string { return k.Allowed[0] }
 
 // Validate checks a value for the key.
-func (k CardsKey) Validate(v string) error {
+func (k ConfigKey) Validate(v string) error {
 	for _, a := range k.Allowed {
 		if a == v {
 			return nil
@@ -67,27 +110,28 @@ func (k CardsKey) Validate(v string) error {
 	return fmt.Errorf("invalid %s %q: use %s", k.Name, v, strings.Join(k.Allowed, ", "))
 }
 
-// CardsValue is the effective value of a cards key and the level it comes
+// CardsValue is the effective value of a cards or tui key and the level it comes
 // from: "project", "global" or "default".
 type CardsValue struct {
 	Value  string
 	Source string
 }
 
-// parseCardsSection validates the decoded [cards] table of the file at path
-// and returns the values it sets, keyed by full name.
-func parseCardsSection(path string, raw any) (map[string]string, error) {
+// parseSection validates the decoded table of a section ("cards" or "tui")
+// of the file at path and returns the values it sets, keyed by full name.
+func parseSection(path, section string, raw any) (map[string]string, error) {
 	if raw == nil {
 		return nil, nil
 	}
 	table, ok := raw.(map[string]any)
 	if !ok {
-		return nil, fmt.Errorf("%s: cards must be a table ([cards])", path)
+		return nil, fmt.Errorf("%s: %s must be a table ([%s])", path, section, section)
 	}
+	keys := sectionKeys(section)
 	out := map[string]string{}
 	for name, v := range table {
-		full := "cards." + name
-		key, known := CardsKeyByName(full)
+		full := section + "." + name
+		key, known := keyByName(keys, full)
 		if !known {
 			return nil, fmt.Errorf("%s: unknown key %s", path, full)
 		}
@@ -103,37 +147,36 @@ func parseCardsSection(path string, raw any) (map[string]string, error) {
 	return out, nil
 }
 
-// loadUserCards reads the [cards] section of the user config. A missing or
+// loadUserSection reads one section of the user config. A missing or
 // unparsable file reads as empty, as for the other preferences; an invalid
 // value is an error.
-func loadUserCards() (map[string]string, error) {
+func loadUserSection(section string) (map[string]string, error) {
 	path, err := userConfigPath()
 	if err != nil {
 		return nil, nil
 	}
-	var raw struct {
-		Cards any `toml:"cards"`
-	}
+	var raw map[string]any
 	if _, err := toml.DecodeFile(path, &raw); err != nil {
 		return nil, nil
 	}
-	return parseCardsSection(path, raw.Cards)
+	return parseSection(path, section, raw[section])
 }
 
-// ResolveCards returns the effective value and source of every cards key:
-// the project config wins, then the user config, then the default. A key
-// missing in a file defers to the next level. The user file is validated on
-// every call, even when the project wins.
-func ResolveCards(project Config) (map[string]CardsValue, error) {
-	user, err := loadUserCards()
+// resolveSection returns the effective value and source of every key of a
+// section: the project values win, then the user config, then the default.
+// A key missing in a file defers to the next level. The user file is
+// validated on every call, even when the project wins.
+func resolveSection(section string, project map[string]string) (map[string]CardsValue, error) {
+	user, err := loadUserSection(section)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string]CardsValue, len(CardsKeys))
-	for _, k := range CardsKeys {
+	keys := sectionKeys(section)
+	out := make(map[string]CardsValue, len(keys))
+	for _, k := range keys {
 		switch {
-		case project.Cards[k.Name] != "":
-			out[k.Name] = CardsValue{project.Cards[k.Name], "project"}
+		case project[k.Name] != "":
+			out[k.Name] = CardsValue{project[k.Name], "project"}
 		case user[k.Name] != "":
 			out[k.Name] = CardsValue{user[k.Name], "global"}
 		default:
@@ -141,6 +184,16 @@ func ResolveCards(project Config) (map[string]CardsValue, error) {
 		}
 	}
 	return out, nil
+}
+
+// ResolveCards returns the effective value and source of every cards key.
+func ResolveCards(project Config) (map[string]CardsValue, error) {
+	return resolveSection(sectionCards, project.Cards)
+}
+
+// ResolveTUI returns the effective value and source of every tui key.
+func ResolveTUI(project Config) (map[string]CardsValue, error) {
+	return resolveSection(sectionTUI, project.TUI)
 }
 
 func cardsShortName(full string) string { return strings.TrimPrefix(full, "cards.") }

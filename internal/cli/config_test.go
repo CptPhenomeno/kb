@@ -283,3 +283,65 @@ func TestE2ECardsConfigJSONHasValueAndSourceForEveryKey(t *testing.T) {
 		t.Fatalf("text = %q", got)
 	}
 }
+
+func TestE2ETUIConfigPrintsKeysAfterTheCardsKeys(t *testing.T) {
+	e := newEnv(t)
+	if err := os.WriteFile(projectConfigPath(e), []byte("[tui]\nstart_view = \"tree\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := e.ok("config")
+	if !strings.Contains(got, "tui.start_view = tree (project)\n") || !strings.Contains(got, "tui.tree_collapsed = done (default)\n") {
+		t.Fatalf("text = %q", got)
+	}
+	if strings.Index(got, "cards.tests") > strings.Index(got, "tui.start_view") {
+		t.Fatalf("tui keys must follow the cards keys: %q", got)
+	}
+}
+
+func TestE2ETUIConfigJSONDefaults(t *testing.T) {
+	e := newEnv(t)
+	v := e.jsonOf("config")
+	for k, want := range map[string]string{"tui.start_view": "board", "tui.tree_collapsed": "done"} {
+		m, ok := v[k].(map[string]any)
+		if !ok || m["value"] != want || m["source"] != "default" {
+			t.Fatalf("%s = %#v", k, v[k])
+		}
+	}
+}
+
+func TestE2ETUIConfigListFailsOnInvalidProjectValue(t *testing.T) {
+	e := newEnv(t)
+	if err := os.WriteFile(projectConfigPath(e), []byte("[tui]\nstart_view = \"list\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, out := e.fail(1, "list")
+	if !strings.Contains(out, "config.toml") || !strings.Contains(out, "tui.start_view") {
+		t.Fatalf("error = %q", out)
+	}
+}
+
+func TestE2ETUIConfigListFailsOnInvalidGlobalValue(t *testing.T) {
+	e := newEnv(t)
+	setGlobalAutoMoveToDone(t, "[tui]\ntree_collapsed = \"half\"")
+	_, out := e.fail(1, "list")
+	if !strings.Contains(out, globalConfigPath()) || !strings.Contains(out, "tui.tree_collapsed") {
+		t.Fatalf("error = %q", out)
+	}
+}
+
+func TestE2ETUIConfigListFailsOnUnknownKeyInEitherFile(t *testing.T) {
+	e := newEnv(t)
+	setGlobalAutoMoveToDone(t, "[tui]\ncolors = \"red\"")
+	_, out := e.fail(1, "list")
+	if !strings.Contains(out, globalConfigPath()) || !strings.Contains(out, "tui.colors") {
+		t.Fatalf("global error = %q", out)
+	}
+	setGlobalAutoMoveToDone(t, "")
+	if err := os.WriteFile(projectConfigPath(e), []byte("[tui]\ncolors = \"red\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, out = e.fail(1, "list")
+	if !strings.Contains(out, "config.toml") || !strings.Contains(out, "tui.colors") {
+		t.Fatalf("project error = %q", out)
+	}
+}

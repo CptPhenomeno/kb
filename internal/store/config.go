@@ -18,6 +18,7 @@ type Config struct {
 	AutoMoveToDoneSet bool              // Whether the file set auto_move_to_done itself, as opposed to the default.
 	AutoMoveToDone    bool              // Whether parents advance on their own; false keeps only automatic moves back.
 	Cards             map[string]string // Values the file sets for cards.* keys, by full name; unset keys are absent.
+	TUI               map[string]string // Values the file sets for tui.* keys, by full name; unset keys are absent.
 }
 
 // DefaultConfig returns the configuration used when config.toml is missing
@@ -44,6 +45,7 @@ type fileConfig struct {
 	Theme          *string `toml:"theme"`
 	AutoMoveToDone any     `toml:"auto_move_to_done"`
 	Cards          any     `toml:"cards"`
+	TUI            any     `toml:"tui"`
 
 	// AutoMoveForward is only detected, never read as a value.
 	AutoMoveForward any `toml:"auto_move_forward"`
@@ -92,11 +94,16 @@ func LoadConfig(path string) (Config, error) {
 		cfg.AutoMoveToDone = b
 		cfg.AutoMoveToDoneSet = true
 	}
-	cards, err := parseCardsSection(path, fc.Cards)
+	cards, err := parseSection(path, sectionCards, fc.Cards)
 	if err != nil {
 		return cfg, err
 	}
 	cfg.Cards = cards
+	tui, err := parseSection(path, sectionTUI, fc.TUI)
+	if err != nil {
+		return cfg, err
+	}
+	cfg.TUI = tui
 	return cfg, nil
 }
 

@@ -189,6 +189,9 @@ func (c *cli) open() (*Session, error) {
 	if err == nil {
 		_, err = store.ResolveCards(cfg) // validate the user file on every command
 	}
+	if err == nil {
+		_, err = store.ResolveTUI(cfg)
+	}
 	if err != nil {
 		_ = db.Close()
 		return nil, err

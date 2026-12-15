@@ -12,7 +12,8 @@ import (
 	"github.com/CptPhenomeno/kb/internal/store"
 )
 
-// configKeys are the keys kb config can read and write.
+// configKeys are the keys kb config set and unset accept. The tui.* keys are
+// shown by kb config but not writable yet.
 var configKeys = func() []string {
 	keys := []string{"auto_move_to_done"}
 	for _, k := range store.CardsKeys {
@@ -21,16 +22,22 @@ var configKeys = func() []string {
 	return keys
 }()
 
+// allSectionKeys lists the cards.* keys, then the tui.* keys.
+func allSectionKeys() []store.ConfigKey {
+	return append(append([]store.ConfigKey{}, store.CardsKeys...), store.TUIKeys...)
+}
+
 var configKeysHint = "allowed keys: " + strings.Join(configKeys, ", ")
 
 func (c *cli) configCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "config",
-		Short: "Show the effective settings (auto_move_to_done, cards.*) and where they come from; set or unset them",
+		Short: "Show the effective settings (auto_move_to_done, cards.*, tui.*) and where they come from; set or unset them",
 		Long: "Without arguments, print each effective setting and its source: project\n" +
 			"(.kanban/config.toml), global (the user config) or default. The cards.* keys\n" +
 			"choose the language and the text format of new items; their values are the\n" +
-			"[cards] section of the config files. Outside a board the\n" +
+			"[cards] section of the config files. The tui.* keys (tui.start_view,\n" +
+			"tui.tree_collapsed) are the [tui] section and resolve the same way. Outside a board the\n" +
 			"project level is simply absent. set and unset need a board unless --global is given.\n" +
 			configKeysHint + ".",
 		Args: unknownCommand,
@@ -60,12 +67,23 @@ func (c *cli) configShow() error {
 	if err != nil {
 		return err
 	}
+	tui, err := store.ResolveTUI(cfg)
+	if err != nil {
+		return err
+	}
+	values := map[string]store.CardsValue{}
+	for k, v := range cards {
+		values[k] = v
+	}
+	for k, v := range tui {
+		values[k] = v
+	}
 	if c.g.json {
 		out := map[string]any{
 			"auto_move_to_done": map[string]any{"value": v, "source": string(src)},
 		}
-		for _, k := range store.CardsKeys {
-			out[k.Name] = map[string]any{"value": cards[k.Name].Value, "source": cards[k.Name].Source}
+		for _, k := range allSectionKeys() {
+			out[k.Name] = map[string]any{"value": values[k.Name].Value, "source": values[k.Name].Source}
 		}
 		return printJSON(c.app.Stdout, out)
 	}
@@ -75,8 +93,8 @@ func (c *cli) configShow() error {
 	if _, err = fmt.Fprintf(c.app.Stdout, "auto_move_to_done = %t (%s)\n", v, src); err != nil {
 		return err
 	}
-	for _, k := range store.CardsKeys {
-		if _, err = fmt.Fprintf(c.app.Stdout, "%s = %s (%s)\n", k.Name, cards[k.Name].Value, cards[k.Name].Source); err != nil {
+	for _, k := range allSectionKeys() {
+		if _, err = fmt.Fprintf(c.app.Stdout, "%s = %s (%s)\n", k.Name, values[k.Name].Value, values[k.Name].Source); err != nil {
 			return err
 		}
 	}

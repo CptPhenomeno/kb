@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 )
@@ -27,6 +28,11 @@ type UserPrefs struct {
 	// Cards holds the [cards] section keyed by full name ("cards.language");
 	// it is written as the [cards] table. Validated by ResolveCards.
 	Cards map[string]string `toml:"-"`
+
+	// TUI holds the [tui] section keyed by full name ("tui.start_view"),
+	// kept so that saving other preferences does not drop it. Validated by
+	// ResolveTUI.
+	TUI map[string]string `toml:"-"`
 }
 
 // Counter is the lane counter mode: "points", or "cards" for a missing or
@@ -61,21 +67,45 @@ func LoadUserPrefs() UserPrefs {
 		UserPrefs
 		AutoMoveToDone any            `toml:"auto_move_to_done"`
 		Cards          map[string]any `toml:"cards"`
+		TUI            map[string]any `toml:"tui"`
 	}{}
 	_, _ = toml.DecodeFile(path, &raw)
 	p = raw.UserPrefs
-	for k, v := range raw.Cards {
-		if s, ok := v.(string); ok {
-			if p.Cards == nil {
-				p.Cards = map[string]string{}
-			}
-			p.Cards["cards."+k] = s
-		}
-	}
+	p.Cards = stringValues(sectionCards, raw.Cards)
+	p.TUI = stringValues(sectionTUI, raw.TUI)
 	if b, ok := raw.AutoMoveToDone.(bool); ok {
 		p.AutoMoveToDone = &b
 	}
 	return p
+}
+
+// stringValues keeps the string values of a decoded section, keyed by full
+// name; nil when there are none.
+func stringValues(section string, raw map[string]any) map[string]string {
+	var out map[string]string
+	for k, v := range raw {
+		if s, ok := v.(string); ok {
+			if out == nil {
+				out = map[string]string{}
+			}
+			out[section+"."+k] = s
+		}
+	}
+	return out
+}
+
+// shortNames strips the section from the keys, as they are written in the
+// file; nil when empty.
+func shortNames(values map[string]string) map[string]string {
+	if len(values) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(values))
+	for k, v := range values {
+		_, short, _ := strings.Cut(k, ".")
+		out[short] = v
+	}
+	return out
 }
 
 // SaveUserPrefs writes the user preferences.
@@ -92,13 +122,8 @@ func SaveUserPrefs(p UserPrefs) error {
 	out := struct {
 		UserPrefs
 		Cards map[string]string `toml:"cards,omitempty"`
-	}{UserPrefs: p}
-	if len(p.Cards) > 0 {
-		out.Cards = map[string]string{}
-		for k, v := range p.Cards {
-			out.Cards[cardsShortName(k)] = v
-		}
-	}
+		TUI   map[string]string `toml:"tui,omitempty"`
+	}{UserPrefs: p, Cards: shortNames(p.Cards), TUI: shortNames(p.TUI)}
 	if err := toml.NewEncoder(&buf).Encode(out); err != nil {
 		return err
 	}
