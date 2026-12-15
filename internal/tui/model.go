@@ -83,6 +83,9 @@ type Options struct {
 	// "tui.tree_collapsed"); a missing key means its default. Unknown or
 	// empty values fall back to the default too.
 	TUI map[string]TUIPref
+	// SaveTUIKey stores a tui.* choice (full key name and value) in the
+	// global config; nil disables saving.
+	SaveTUIKey func(name, value string) error
 }
 
 // TUIPref is the effective value of a tui.* key and where it comes from.
@@ -202,6 +205,7 @@ type Model struct {
 	links        *linksState  // open links popup, or nil
 	form         *formState   // open create/edit form, or nil
 	sort         *sortState   // open sort popup, or nil
+	choice       *choiceState // open choose-one popup, or nil
 	export       *exportState // open export popup, or nil
 	pendingSel   string       // item to select after the next reload
 	editing      string       // item whose description is open in $EDITOR
@@ -447,7 +451,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // detail when it is open: it owns the mouse as well as the keyboard.
 func (m *Model) popupOpen() bool {
 	return m.alert != nil || m.picker != nil || m.palette != nil || m.accept != nil || m.confirm != nil || m.tagsPopup != nil ||
-		m.links != nil || m.form != nil || m.sort != nil || m.export != nil || m.filterOpen
+		m.links != nil || m.form != nil || m.sort != nil || m.choice != nil || m.export != nil || m.filterOpen
 }
 
 func (m *Model) handleKey(k tea.KeyPressMsg) tea.Cmd {
@@ -503,6 +507,9 @@ func (m *Model) route(key, text string) tea.Cmd {
 	}
 	if m.sort != nil {
 		return m.sortKey(key)
+	}
+	if m.choice != nil {
+		return m.choiceKey(key)
 	}
 	if m.export != nil {
 		return m.exportKey(key, text)
@@ -595,6 +602,8 @@ func (m *Model) View() tea.View {
 			popup, isForm = m.renderForm(), true
 		case m.sort != nil:
 			popup = m.renderSort()
+		case m.choice != nil:
+			popup = m.renderChoice()
 		case m.export != nil:
 			popup = m.renderExport()
 		}
@@ -923,6 +932,8 @@ func (m *Model) commandBar() []string {
 		hints = m.formHints()
 	case m.sort != nil:
 		hints = sortKeys
+	case m.choice != nil:
+		hints = choiceKeys
 	case m.export != nil:
 		hints = exportHints(m.export.row)
 	case m.detailOpen && !m.popupOpen():

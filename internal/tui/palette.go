@@ -51,6 +51,7 @@ var actions = []action{
 	{actionExport, "", itemViews}, // no key: the palette opens the popup itself
 	{"Choose theme", "t", nil},
 	{actionManageTags, "", nil}, // no key: the palette opens the popup itself
+	{actionStartView, "", nil},  // no key: the palette opens the popup itself
 	{actionCommandBar, "", nil}, // no key: the palette runs it itself
 	{"Next view", "tab", nil},
 	{"Previous view", "shift+tab", nil},
@@ -151,6 +152,8 @@ func (m *Model) paletteKey(key, text string) tea.Cmd {
 			m.openExport()
 		} else if p.cursor < len(list) && list[p.cursor].name == actionManageTags {
 			m.tagsPopup = &tagsState{}
+		} else if p.cursor < len(list) && list[p.cursor].name == actionStartView {
+			m.openStartView()
 		} else if p.cursor < len(list) && list[p.cursor].key == "" {
 			m.toggleBarMode()
 		} else if p.cursor < len(list) {

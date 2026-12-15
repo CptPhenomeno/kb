@@ -30,7 +30,7 @@ func main() {
 			CommandBar: prefs.CommandBar, SaveCommandBar: store.SaveUserCommandBar,
 			BoardCounter: prefs.Counter(), SaveBoardCounter: store.SaveUserBoardCounter,
 			Cards: func() tui.CardsConfig { return cardsConfig(s.Config) },
-			TUI:   tuiKeys,
+			TUI:   tuiKeys, SaveTUIKey: store.SetUserConfigKey,
 		})
 	}
 	code := cli.Run(ctx, os.Args[1:], app)
