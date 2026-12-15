@@ -66,10 +66,10 @@ func TestCardsInvalidGlobalValueIsAnErrorEvenWhenProjectWins(t *testing.T) {
 	}
 }
 
-func TestSetProjectCardsKeyKeepsCommentsAndOtherKeys(t *testing.T) {
+func TestSetProjectConfigKeyKeepsCommentsAndOtherKeys(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.toml")
 	writeFile(t, path, "# board\nprefix = \"KB\"\n\n[cards] # formats\n# lang\nlanguage = \"it\" # note\ntask = \"free\"\n\n[other]\nlanguage = \"x\"\n")
-	if err := SetProjectCardsKey(path, "cards.language", "en"); err != nil {
+	if err := SetProjectConfigKey(path, "cards.language", "en"); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(path)
@@ -77,14 +77,14 @@ func TestSetProjectCardsKeyKeepsCommentsAndOtherKeys(t *testing.T) {
 	if string(b) != want {
 		t.Fatalf("got %q", b)
 	}
-	if err := SetProjectCardsKey(path, "cards.epic", "free"); err != nil {
+	if err := SetProjectConfigKey(path, "cards.epic", "free"); err != nil {
 		t.Fatal(err)
 	}
 	b, _ = os.ReadFile(path)
 	if !strings.Contains(string(b), "task = \"free\"\nepic = \"free\"\n\n[other]") {
 		t.Fatalf("added in section: %q", b)
 	}
-	if err := UnsetProjectCardsKey(path, "cards.task"); err != nil {
+	if err := UnsetProjectConfigKey(path, "cards.task"); err != nil {
 		t.Fatal(err)
 	}
 	b, _ = os.ReadFile(path)
@@ -93,10 +93,10 @@ func TestSetProjectCardsKeyKeepsCommentsAndOtherKeys(t *testing.T) {
 	}
 }
 
-func TestSetProjectCardsKeyCreatesTheSection(t *testing.T) {
+func TestSetProjectConfigKeyCreatesTheSection(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.toml")
 	writeFile(t, path, "prefix = \"KB\"\n")
-	if err := SetProjectCardsKey(path, "cards.bug", "free"); err != nil {
+	if err := SetProjectConfigKey(path, "cards.bug", "free"); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(path)
@@ -108,16 +108,16 @@ func TestSetProjectCardsKeyCreatesTheSection(t *testing.T) {
 	}
 }
 
-func TestSetUserCardsKeyKeepsOtherPreferences(t *testing.T) {
+func TestSetUserConfigKeyKeepsOtherPreferences(t *testing.T) {
 	dir := automoveEnv(t)
 	writeGlobal(t, dir, "theme = \"nord\"\nauto_move_to_done = false\n")
-	if err := SetUserCardsKey("cards.language", "en"); err != nil {
+	if err := SetUserConfigKey("cards.language", "en"); err != nil {
 		t.Fatal(err)
 	}
-	if err := SetUserCardsKey("cards.bug", "free"); err != nil {
+	if err := SetUserConfigKey("cards.bug", "free"); err != nil {
 		t.Fatal(err)
 	}
-	if err := UnsetUserCardsKey("cards.bug"); err != nil {
+	if err := UnsetUserConfigKey("cards.bug"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := ResolveCards(projectConfig(t, ""))
@@ -140,5 +140,54 @@ func TestCardsEpicHypothesisIsNoLongerAllowed(t *testing.T) {
 	}
 	if slices.Contains(core.CardFormats(), "epic-hypothesis") {
 		t.Fatal("epic-hypothesis is still a format")
+	}
+}
+
+func TestSetProjectConfigKeyWritesTUISectionKeepingCardsAndComments(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	writeFile(t, path, "# board\nprefix = \"KB\"\n\n[cards] # formats\ntask = \"free\"\n")
+	if err := SetProjectConfigKey(path, "tui.start_view", "tree"); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(path)
+	want := "# board\nprefix = \"KB\"\n\n[cards] # formats\ntask = \"free\"\n\n[tui]\nstart_view = \"tree\"\n"
+	if string(b) != want {
+		t.Fatalf("got %q", b)
+	}
+	if err := SetProjectConfigKey(path, "tui.tree_collapsed", "all"); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetProjectConfigKey(path, "tui.start_view", "activity"); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadConfig(path)
+	if err != nil || cfg.TUI["tui.start_view"] != "activity" || cfg.TUI["tui.tree_collapsed"] != "all" || cfg.Cards["cards.task"] != "free" {
+		t.Fatalf("cfg = %+v, %v", cfg, err)
+	}
+	if err := UnsetProjectConfigKey(path, "tui.start_view"); err != nil {
+		t.Fatal(err)
+	}
+	b, _ = os.ReadFile(path)
+	if strings.Contains(string(b), "start_view") || !strings.Contains(string(b), "tree_collapsed = \"all\"") || !strings.Contains(string(b), "# formats") {
+		t.Fatalf("after unset: %q", b)
+	}
+}
+
+func TestSetUserConfigKeyWritesTUIKeepingOtherPreferences(t *testing.T) {
+	dir := automoveEnv(t)
+	writeGlobal(t, dir, "theme = \"nord\"\n\n[cards]\nlanguage = \"en\"\n")
+	if err := SetUserConfigKey("tui.tree_collapsed", "all"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ResolveTUI(projectConfig(t, ""))
+	if err != nil || got["tui.tree_collapsed"].Value != "all" || got["tui.tree_collapsed"].Source != "global" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	if err := UnsetUserConfigKey("tui.tree_collapsed"); err != nil {
+		t.Fatal(err)
+	}
+	p := LoadUserPrefs()
+	if p.Theme != "nord" || p.Cards["cards.language"] != "en" || len(p.TUI) != 0 {
+		t.Fatalf("prefs = %+v", p)
 	}
 }

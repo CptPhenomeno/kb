@@ -193,23 +193,24 @@ func ResolveTUI(project Config) (map[string]ConfigValue, error) {
 	return resolveSection(sectionTUI, project.TUI)
 }
 
-func cardsShortName(full string) string { return strings.TrimPrefix(full, "cards.") }
+var anyHeaderLine = regexp.MustCompile(`^\s*\[`)
 
-var (
-	cardsHeaderLine = regexp.MustCompile(`^\s*\[cards\]\s*(#.*)?$`)
-	anyHeaderLine   = regexp.MustCompile(`^\s*\[`)
-)
+// sectionHeaderLine matches the header line of a section, e.g. [cards].
+func sectionHeaderLine(section string) *regexp.Regexp {
+	return regexp.MustCompile(`^\s*\[` + regexp.QuoteMeta(section) + `\]\s*(#.*)?$`)
+}
 
-// cardsKeyLine matches an assignment of key; groups: prefix, value, rest.
-func cardsKeyLine(short string) *regexp.Regexp {
+// keyLine matches an assignment of key; groups: prefix, value, rest.
+func keyLine(short string) *regexp.Regexp {
 	return regexp.MustCompile(`^(\s*` + regexp.QuoteMeta(short) + `\s*=\s*)("[^"]*"|[^\s#]*)(.*)$`)
 }
 
-// cardsSection returns the line range [start, end) of the [cards] section
-// body in lines, or ok=false when there is no such section.
-func cardsSection(lines []string) (start, end int, ok bool) {
+// findSection returns the line range [start, end) of the body of a section
+// in lines, or ok=false when there is no such section.
+func findSection(lines []string, section string) (start, end int, ok bool) {
+	header := sectionHeaderLine(section)
 	for i, l := range lines {
-		if cardsHeaderLine.MatchString(strings.TrimSuffix(l, "\r")) {
+		if header.MatchString(strings.TrimSuffix(l, "\r")) {
 			start = i + 1
 			end = len(lines)
 			for j := start; j < len(lines); j++ {
@@ -224,12 +225,12 @@ func cardsSection(lines []string) (start, end int, ok bool) {
 	return 0, 0, false
 }
 
-// SetProjectCardsKey sets a cards key (full name, e.g. "cards.language") in
-// the project config at path, editing the text line by line so comments and
-// other keys survive. An existing line is changed in place, otherwise the
-// key is added at the end of the [cards] section, which is created if
-// missing. A missing file is created.
-func SetProjectCardsKey(path, name, value string) error {
+// SetProjectConfigKey sets a [cards] or [tui] key (full name, e.g.
+// "cards.language" or "tui.start_view") in the project config at path,
+// editing the text line by line so comments and other keys survive. An
+// existing line is changed in place, otherwise the key is added at the end of
+// its section, which is created if missing. A missing file is created.
+func SetProjectConfigKey(path, name, value string) error {
 	data, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
 		return err
@@ -240,10 +241,10 @@ func SetProjectCardsKey(path, name, value string) error {
 		eol = "\r\n"
 	}
 	lines := strings.Split(text, "\n")
-	short := cardsShortName(name)
+	section, short, _ := strings.Cut(name, ".")
 	assign := short + " = " + fmt.Sprintf("%q", value)
 
-	start, end, ok := cardsSection(lines)
+	start, end, ok := findSection(lines, section)
 	if !ok {
 		out := text
 		if out != "" && !strings.HasSuffix(out, "\n") {
@@ -252,10 +253,10 @@ func SetProjectCardsKey(path, name, value string) error {
 		if out != "" {
 			out += eol
 		}
-		out += "[cards]" + eol + assign + eol
+		out += "[" + section + "]" + eol + assign + eol
 		return writeFilePreservingMode(path, out)
 	}
-	re := cardsKeyLine(short)
+	re := keyLine(short)
 	for i := start; i < end; i++ {
 		cr := strings.HasSuffix(lines[i], "\r")
 		m := re.FindStringSubmatch(strings.TrimSuffix(lines[i], "\r"))
@@ -285,10 +286,10 @@ func SetProjectCardsKey(path, name, value string) error {
 	return writeFilePreservingMode(path, strings.Join(lines, "\n"))
 }
 
-// UnsetProjectCardsKey removes a cards key from the project config at path,
-// leaving everything else as it is. The file is untouched when the key or
+// UnsetProjectConfigKey removes a [cards] or [tui] key from the project
+// config at path, leaving everything else as it is. The file is untouched when the key or
 // the file is absent.
-func UnsetProjectCardsKey(path, name string) error {
+func UnsetProjectConfigKey(path, name string) error {
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return nil
@@ -297,11 +298,12 @@ func UnsetProjectCardsKey(path, name string) error {
 		return err
 	}
 	lines := strings.Split(string(data), "\n")
-	start, end, ok := cardsSection(lines)
+	section, short, _ := strings.Cut(name, ".")
+	start, end, ok := findSection(lines, section)
 	if !ok {
 		return nil
 	}
-	re := cardsKeyLine(cardsShortName(name))
+	re := keyLine(short)
 	for i := start; i < end; i++ {
 		if re.MatchString(strings.TrimSuffix(lines[i], "\r")) {
 			lines = append(lines[:i], lines[i+1:]...)
@@ -311,27 +313,42 @@ func UnsetProjectCardsKey(path, name string) error {
 	return nil
 }
 
-// SetUserCardsKey sets a cards key in the user config, keeping the other
-// preferences.
-func SetUserCardsKey(name, value string) error {
-	p := LoadUserPrefs()
-	if p.Cards[name] == value {
-		return nil
+// userSection returns the user preferences map that holds the section of a
+// key, allocating it when needed.
+func userSection(p *UserPrefs, name string) map[string]string {
+	if strings.HasPrefix(name, "tui.") {
+		if p.TUI == nil {
+			p.TUI = map[string]string{}
+		}
+		return p.TUI
 	}
 	if p.Cards == nil {
 		p.Cards = map[string]string{}
 	}
-	p.Cards[name] = value
+	return p.Cards
+}
+
+// SetUserConfigKey sets a [cards] or [tui] key in the user config, keeping
+// the other preferences. It does not validate the value.
+func SetUserConfigKey(name, value string) error {
+	p := LoadUserPrefs()
+	section := userSection(&p, name)
+	if v, ok := section[name]; ok && v == value {
+		return nil
+	}
+	section[name] = value
 	return SaveUserPrefs(p)
 }
 
-// UnsetUserCardsKey removes a cards key from the user config, keeping the
-// other preferences. The file is untouched when the key is absent.
-func UnsetUserCardsKey(name string) error {
+// UnsetUserConfigKey removes a [cards] or [tui] key from the user config,
+// keeping the other preferences. The file is untouched when the key is
+// absent.
+func UnsetUserConfigKey(name string) error {
 	p := LoadUserPrefs()
-	if _, ok := p.Cards[name]; !ok {
+	section := userSection(&p, name)
+	if _, ok := section[name]; !ok {
 		return nil
 	}
-	delete(p.Cards, name)
+	delete(section, name)
 	return SaveUserPrefs(p)
 }

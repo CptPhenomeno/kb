@@ -12,11 +12,10 @@ import (
 	"github.com/CptPhenomeno/kb/internal/store"
 )
 
-// configKeys are the keys kb config set and unset accept. The tui.* keys are
-// shown by kb config but not writable yet.
+// configKeys are the keys kb config set and unset accept.
 var configKeys = func() []string {
 	keys := []string{"auto_move_to_done"}
-	for _, k := range store.CardsKeys {
+	for _, k := range allSectionKeys() {
 		keys = append(keys, k.Name)
 	}
 	return keys
@@ -25,6 +24,16 @@ var configKeys = func() []string {
 // allSectionKeys lists the cards.* keys, then the tui.* keys.
 func allSectionKeys() []store.ConfigKey {
 	return append(append([]store.ConfigKey{}, store.CardsKeys...), store.TUIKeys...)
+}
+
+// sectionKeyByName returns the cards or tui key with that full name.
+func sectionKeyByName(name string) (store.ConfigKey, bool) {
+	for _, k := range allSectionKeys() {
+		if k.Name == name {
+			return k, true
+		}
+	}
+	return store.ConfigKey{}, false
 }
 
 var configKeysHint = "allowed keys: " + strings.Join(configKeys, ", ")
@@ -140,24 +149,24 @@ func (c *cli) configSetCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "set <key> <value> [--global]",
 		Short: "Set a key in the project config, or in the user config with --global",
-		Long: "Set auto_move_to_done (true or false) or a cards.* key (one of its allowed values:\n" +
-			cardsValuesHelp() + ").\n" + configKeysHint + ".",
+		Long: "Set auto_move_to_done (true or false) a cards.* or tui.* key (one of its allowed values:\n" +
+			sectionValuesHelp() + ").\n" + configKeysHint + ".",
 		Args: args(2, 2),
 		RunE: func(cmd *cobra.Command, a []string) error {
 			if err := checkConfigKey(cmd, a[0]); err != nil {
 				return err
 			}
-			if key, ok := store.CardsKeyByName(a[0]); ok {
+			if key, ok := sectionKeyByName(a[0]); ok {
 				if err := key.Validate(a[1]); err != nil {
 					return &usageError{msg: err.Error(), usage: cmd.UseLine()}
 				}
 				var err error
 				if global {
-					err = store.SetUserCardsKey(a[0], a[1])
+					err = store.SetUserConfigKey(a[0], a[1])
 				} else {
 					var path string
 					if path, err = c.projectConfigPath(); err == nil {
-						err = store.SetProjectCardsKey(path, a[0], a[1])
+						err = store.SetProjectConfigKey(path, a[0], a[1])
 					}
 				}
 				if err != nil {
@@ -203,14 +212,14 @@ func (c *cli) configUnsetCmd() *cobra.Command {
 			if err := checkConfigKey(cmd, a[0]); err != nil {
 				return err
 			}
-			if _, ok := store.CardsKeyByName(a[0]); ok {
+			if _, ok := sectionKeyByName(a[0]); ok {
 				var err error
 				if global {
-					err = store.UnsetUserCardsKey(a[0])
+					err = store.UnsetUserConfigKey(a[0])
 				} else {
 					var path string
 					if path, err = c.projectConfigPath(); err == nil {
-						err = store.UnsetProjectCardsKey(path, a[0])
+						err = store.UnsetProjectConfigKey(path, a[0])
 					}
 				}
 				if err != nil {
@@ -238,10 +247,10 @@ func (c *cli) configUnsetCmd() *cobra.Command {
 	return cmd
 }
 
-// cardsValuesHelp lists the allowed values of every cards key.
-func cardsValuesHelp() string {
+// sectionValuesHelp lists the allowed values of every cards and tui key.
+func sectionValuesHelp() string {
 	var parts []string
-	for _, k := range store.CardsKeys {
+	for _, k := range allSectionKeys() {
 		parts = append(parts, k.Name+": "+strings.Join(k.Allowed, ", ")+" (default "+k.Default()+")")
 	}
 	return strings.Join(parts, "\n")

@@ -345,3 +345,51 @@ func TestE2ETUIConfigListFailsOnUnknownKeyInEitherFile(t *testing.T) {
 		t.Fatalf("project error = %q", out)
 	}
 }
+
+func TestE2ETUIConfigSetAndUnsetInTheProjectKeepTheRest(t *testing.T) {
+	e := newEnv(t)
+	body := "# board\nprefix = \"KB\" # ids\n\n[cards]\ntask = \"free\"\n"
+	if err := os.WriteFile(projectConfigPath(e), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e.ok("config", "set", "tui.start_view", "tree")
+	got := readFile(t, projectConfigPath(e))
+	if got != body+"\n[tui]\nstart_view = \"tree\"\n" {
+		t.Fatalf("project = %q", got)
+	}
+	if out := e.ok("config"); !strings.Contains(out, "tui.start_view = tree (project)\n") {
+		t.Fatalf("config = %q", out)
+	}
+	e.ok("config", "unset", "tui.start_view")
+	if got := readFile(t, projectConfigPath(e)); strings.Contains(got, "start_view") || !strings.Contains(got, "# ids") || !strings.Contains(got, "task = \"free\"") {
+		t.Fatalf("project = %q", got)
+	}
+}
+
+func TestE2ETUIConfigSetAndUnsetGlobalKeepOtherPreferences(t *testing.T) {
+	e := newEnv(t)
+	setGlobalAutoMoveToDone(t, "theme = \"nord\"\n\n[cards]\nlanguage = \"en\"")
+	e.ok("config", "set", "tui.tree_collapsed", "all", "--global")
+	got := readFile(t, globalConfigPath())
+	if !strings.Contains(got, "tree_collapsed = \"all\"") || !strings.Contains(got, "theme = \"nord\"") || !strings.Contains(got, "language = \"en\"") {
+		t.Fatalf("global = %q", got)
+	}
+	e.ok("config", "unset", "tui.tree_collapsed", "--global")
+	got = readFile(t, globalConfigPath())
+	if strings.Contains(got, "tree_collapsed") || !strings.Contains(got, "theme = \"nord\"") || !strings.Contains(got, "language = \"en\"") {
+		t.Fatalf("global = %q", got)
+	}
+}
+
+func TestE2ETUIConfigSetRejectsAValueNotAllowed(t *testing.T) {
+	e := newEnv(t)
+	_, out := e.fail(1, "config", "set", "tui.start_view", "list")
+	for _, w := range []string{"board", "tree", "activity"} {
+		if !strings.Contains(out, w) {
+			t.Fatalf("error = %q", out)
+		}
+	}
+	if strings.Contains(readFile(t, projectConfigPath(e)), "[tui]") {
+		t.Fatal("project written")
+	}
+}
