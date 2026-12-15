@@ -2,6 +2,7 @@ package tui
 
 import (
 	"slices"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 )
@@ -142,4 +143,48 @@ func (m *Model) saveTUIChoice(key, value, notice string) {
 	}
 	m.opts.TUI[key] = TUIPref{Value: value, Source: "global"}
 	m.notice = notice
+}
+
+// ---- Tree at start… ----
+
+// actionTreeStart is the palette entry that opens the Tree start popup.
+const actionTreeStart = "Tree at start…"
+
+// treeStartValues are the modes tui.tree_collapsed can name.
+var treeStartValues = []choiceValue{
+	{"none", "Expand all", ""},
+	{"done", "Collapse done", ""},
+	{"all", "Collapse all", ""},
+}
+
+func (m *Model) openTreeStart() {
+	const key = "tui.tree_collapsed"
+	pref := m.opts.TUI[key]
+	eff := pref.Value
+	if !slices.ContainsFunc(treeStartValues, func(v choiceValue) bool { return v.value == eff }) {
+		eff = "done"
+	}
+	c := &choiceState{
+		title:     "Tree at start",
+		values:    treeStartValues,
+		effective: eff,
+		hint:      "How the Tree opens its branches, now and next time; saved for your user.",
+		pick:      func(v string) { m.chooseTreeStart(key, v) },
+	}
+	if p, ok := pref.ProjectValue(); ok {
+		c.hint = "This project sets " + key + " = " + p + ", which wins over what you choose here at the next start. " + c.hint
+	}
+	m.openChoice(c)
+}
+
+// chooseTreeStart applies the mode to this session's Tree right away, then
+// saves it. The session keeps the effect whatever the save reports.
+func (m *Model) chooseTreeStart(key, value string) {
+	if m.snap != nil {
+		id := m.tree.selectedID(m)
+		m.tree.folded = true
+		m.tree.applyCollapseMode(m, value)
+		m.tree.restoreOrAncestor(m, id)
+	}
+	m.saveTUIChoice(key, value, "Tree at start: "+strings.ToLower(choiceLabel(treeStartValues, value)))
 }
