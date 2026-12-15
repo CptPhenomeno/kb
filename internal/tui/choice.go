@@ -103,7 +103,7 @@ func (m *Model) openStartView() {
 		values:    startViewValues,
 		effective: eff,
 		hint:      "The view kb opens on next time. The current view does not change; saved for your user.",
-		pick:      func(v string) { m.saveTUIChoice(key, v, choiceLabel(startViewValues, v)) },
+		pick:      func(v string) { m.saveTUIChoice(key, v, "kb will open on the "+choiceLabel(startViewValues, v)) },
 	}
 	if p, ok := pref.ProjectValue(); ok {
 		c.hint = "This project sets " + key + " = " + p + ", which wins over what you choose here. " + c.hint
@@ -122,15 +122,15 @@ func choiceLabel(values []choiceValue, value string) string {
 
 // saveTUIChoice stores a tui.* choice in the user config and reports it.
 // The in-memory preference follows unless the project sets the key, which
-// then keeps winning; the notice says so.
-func (m *Model) saveTUIChoice(key, value, label string) {
-	if m.opts.SaveTUIKey == nil {
-		m.notice = "could not save: saving is disabled"
-		return
-	}
-	if err := m.opts.SaveTUIKey(key, value); err != nil {
-		m.notice = "could not save: " + err.Error()
-		return
+// then keeps winning; the notice says so. The caller gives the success
+// notice. A nil SaveTUIKey means nothing is persisted, as for the other
+// preferences, and the choice still applies in memory.
+func (m *Model) saveTUIChoice(key, value, notice string) {
+	if m.opts.SaveTUIKey != nil {
+		if err := m.opts.SaveTUIKey(key, value); err != nil {
+			m.notice = "could not save: " + err.Error()
+			return
+		}
 	}
 	pref := m.opts.TUI[key]
 	if p, ok := pref.ProjectValue(); ok {
@@ -141,5 +141,5 @@ func (m *Model) saveTUIChoice(key, value, label string) {
 		m.opts.TUI = map[string]TUIPref{}
 	}
 	m.opts.TUI[key] = TUIPref{Value: value, Source: "global"}
-	m.notice = "kb will open on the " + label
+	m.notice = notice
 }

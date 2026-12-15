@@ -121,3 +121,12 @@ func TestStartViewPopupFitsSmallTerminal(t *testing.T) {
 		}
 	}
 }
+
+func TestStartViewWithoutSaverStillApplies(t *testing.T) {
+	m := startPopupModel(t, TUIPref{Value: "board", Source: "default"}, nil, 100, 30)
+	openStartView(t, m)
+	press(t, m, "down", "enter")
+	if m.notice != "kb will open on the Tree" || m.opts.TUI["tui.start_view"].Value != "tree" {
+		t.Fatalf("notice = %q, pref = %+v", m.notice, m.opts.TUI["tui.start_view"])
+	}
+}
