@@ -239,7 +239,7 @@ type to get a plain description there too.
 
 | Where | What |
 | ----- | ---- |
-| `.kanban/config.toml` | `prefix`, `claim_ttl` (default `15m`), the project's default `theme`, `auto_move_to_done` the `[cards]` section (see [Cards](#cards)) and the `[tui]` section (see [Start view and Tree](#start-view-and-tree)); versioned with the project. |
+| `.kanban/config.toml` | `prefix`, `claim_ttl` (default `15m`), the project's default `theme`, `auto_move_to_done`, the `[cards]` section (see [Cards](#cards)) and the `[tui]` section (see [Start view and Tree](#start-view-and-tree)); versioned with the project. |
 | `$XDG_CONFIG_HOME/kb/config.toml` | Your own preferences, saved by the TUI: `theme`, `show_parents`, `board_sort`, `board_counter` (`cards` or `points`, switched with `#`), `command_bar` (`compact` or `full`, chosen from the palette; the default is compact). `auto_move_to_done` and the `[cards]` section are not saved by the TUI: set them with `kb config set <key> <value> --global`. The `[tui]` keys `tui.start_view` and `tui.tree_collapsed` are saved by the palette entries `Start view…` and `Tree at start…`, or set the same way. |
 | `KB_ACTOR` | Who you are; defaults to `@<git user>`. Names starting with `@` are people, any other name is an agent. |
 | `KB_THEME` | Theme for this run, over the saved one. The default is `kb-neon-rain`. Dark: `kb-neon-rain`, `kb-synth-sunset`, `tokyo-night`, `catppuccin-mocha`, `gruvbox-dark`, `dracula`, `nord`, `solarized-dark`, `rose-pine`. Light: `kb-chrome-haze`, `kb-holo-dawn`, `catppuccin-latte`, `gruvbox-light`, `solarized-light`, `tokyo-night-day`, `dracula-alucard`, `rose-pine-dawn`, `nord-light`. |
@@ -247,7 +247,7 @@ type to get a plain description there too.
 
 ### Start view and Tree
 
-| Key | Values (the first is the default except where noted) |
+| Key | Values |
 | --- | --- |
 | `tui.start_view` | `board` (default), `tree`, `activity`: the view the TUI opens on |
 | `tui.tree_collapsed` | `done` (default), `none`, `all`: which Tree branches start closed: those of finished cards, none, or all |
