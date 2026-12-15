@@ -4,6 +4,27 @@ All notable changes to kb are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.5.1] - 2026-12-15
+
+The TUI can open on the view you prefer, and the Tree can start with its
+branches open or closed. A new `[tui]` section of the config holds both
+choices; the palette changes them without editing a file.
+
+### Added
+
+- The `[tui]` config keys `tui.start_view` (`board`, `tree` or `activity`;
+  default `board`) and `tui.tree_collapsed` (`done`, `none` or `all`;
+  default `done`, which is the previous behaviour: only the branches that
+  are completely done start closed). Each key is read from the project
+  config first, then from the user config, then the default;
+  `kb config`, `kb config set` and `kb config unset`, with `--global` for
+  the user config, show and change them. An unknown value makes every
+  command and the TUI fail, naming the file and the key.
+- The palette entries `Start view…` and `Tree at start…` save the choice
+  in the user config. `Tree at start…` applies it at once to the open
+  Tree, and both warn when the project config sets the same key, since
+  the project value wins.
+
 ## [1.5.0] - 2026-12-14
 
 Cards can follow recognised formats and are created step by step, and the
