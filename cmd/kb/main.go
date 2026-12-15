@@ -19,6 +19,10 @@ func main() {
 	app.LaunchTUI = func(ctx context.Context, s *cli.Session) error {
 		prefs := store.LoadUserPrefs()
 		theme := tui.ResolveTheme(os.Getenv("KB_THEME"), prefs.Theme, s.Config.Theme)
+		tuiKeys, err := tuiPrefs(s.Config)
+		if err != nil {
+			return err
+		}
 		return tui.Run(ctx, tui.NewBackend(s.Service, s.DB), tui.Options{
 			Project: filepath.Base(s.Root), Root: s.Root, Actor: s.Actor, Now: s.Service.Now, Theme: theme,
 			SaveTheme: store.SaveUserTheme, ShowParents: prefs.ShowParents, SaveShowParents: store.SaveUserShowParents,
@@ -26,11 +30,25 @@ func main() {
 			CommandBar: prefs.CommandBar, SaveCommandBar: store.SaveUserCommandBar,
 			BoardCounter: prefs.Counter(), SaveBoardCounter: store.SaveUserBoardCounter,
 			Cards: func() tui.CardsConfig { return cardsConfig(s.Config) },
+			TUI:   tuiKeys,
 		})
 	}
 	code := cli.Run(ctx, os.Args[1:], app)
 	stop()
 	os.Exit(code)
+}
+
+// tuiPrefs resolves the tui.* keys with their sources for the TUI.
+func tuiPrefs(cfg store.Config) (map[string]tui.TUIPref, error) {
+	resolved, err := store.ResolveTUI(cfg)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]tui.TUIPref, len(resolved))
+	for k, v := range resolved {
+		out[k] = tui.TUIPref{Value: v.Value, Source: v.Source}
+	}
+	return out, nil
 }
 
 // cardsConfig reads the card language and the format of each type, which the

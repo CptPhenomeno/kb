@@ -79,7 +79,22 @@ type Options struct {
 	// Cards gives the card language and the format of each type, read each
 	// time the create form opens; nil means every type is free text.
 	Cards func() CardsConfig
+	// TUI holds the resolved tui.* keys by full name ("tui.start_view",
+	// "tui.tree_collapsed"); a missing key means its default. Unknown or
+	// empty values fall back to the default too.
+	TUI map[string]TUIPref
 }
+
+// TUIPref is the effective value of a tui.* key and where it comes from.
+type TUIPref struct {
+	Value  string
+	Source string // "project", "global" or "default"
+}
+
+// ProjectValue returns the value the project's own config sets for the key,
+// and whether it sets one. The project wins over the global config, so it
+// sets the key exactly when the effective value comes from the project.
+func (p TUIPref) ProjectValue() (string, bool) { return p.Value, p.Source == "project" }
 
 // CardsConfig is the card language and the format chosen for each type.
 type CardsConfig struct {
@@ -214,6 +229,7 @@ func New(ctx context.Context, be Backend, opts Options) *Model {
 		}
 	}
 	m.th = newTheme(Themes[m.themeIdx])
+	m.view = startView(opts)
 	m.board.types = defaultTypes()
 	m.board.sort = parseBoardSort(opts.BoardSort)
 	m.board.points = opts.BoardCounter == "points"
@@ -224,6 +240,19 @@ func New(ctx context.Context, be Backend, opts Options) *Model {
 		m.board.types[core.TypeEpic], m.board.types[core.TypeStory] = false, false
 	}
 	return m
+}
+
+// startView is the view the TUI opens on: tui.start_view, or the Board when
+// the key is missing or not a view name (the config layer rejects those
+// before the TUI starts).
+func startView(opts Options) viewKind {
+	switch opts.TUI["tui.start_view"].Value {
+	case "tree":
+		return viewTree
+	case "activity":
+		return viewActivity
+	}
+	return viewBoard
 }
 
 // Init loads the board and starts the live refresh.

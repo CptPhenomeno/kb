@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -391,5 +392,21 @@ func TestE2ETUIConfigSetRejectsAValueNotAllowed(t *testing.T) {
 	}
 	if strings.Contains(readFile(t, projectConfigPath(e)), "[tui]") {
 		t.Fatal("project written")
+	}
+}
+
+func TestE2EBareKbRefusesInvalidStartViewBeforeOpeningTUI(t *testing.T) {
+	e := newEnv(t)
+	if err := os.WriteFile(projectConfigPath(e), []byte("[tui]\nstart_view = \"list\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	launched := false
+	e.tui = func(context.Context, *Session) error { launched = true; return nil }
+	_, out := e.fail(1)
+	if launched {
+		t.Fatal("the TUI was opened")
+	}
+	if !strings.Contains(out, "config.toml") || !strings.Contains(out, "tui.start_view") {
+		t.Fatalf("error = %q", out)
 	}
 }
