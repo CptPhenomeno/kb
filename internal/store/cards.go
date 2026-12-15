@@ -26,9 +26,6 @@ type ConfigKey struct {
 	Allowed []string // Allowed values; the first one is the default.
 }
 
-// CardsKey is a key of the [cards] section.
-type CardsKey = ConfigKey
-
 // Section is the config section the key lives in, the part of the name
 // before the dot.
 func (k ConfigKey) Section() string {
@@ -110,9 +107,9 @@ func (k ConfigKey) Validate(v string) error {
 	return fmt.Errorf("invalid %s %q: use %s", k.Name, v, strings.Join(k.Allowed, ", "))
 }
 
-// CardsValue is the effective value of a cards or tui key and the level it comes
-// from: "project", "global" or "default".
-type CardsValue struct {
+// ConfigValue is the effective value of a [cards] or [tui] key and the level
+// it comes from: "project", "global" or "default".
+type ConfigValue struct {
 	Value  string
 	Source string
 }
@@ -166,33 +163,33 @@ func loadUserSection(section string) (map[string]string, error) {
 // section: the project values win, then the user config, then the default.
 // A key missing in a file defers to the next level. The user file is
 // validated on every call, even when the project wins.
-func resolveSection(section string, project map[string]string) (map[string]CardsValue, error) {
+func resolveSection(section string, project map[string]string) (map[string]ConfigValue, error) {
 	user, err := loadUserSection(section)
 	if err != nil {
 		return nil, err
 	}
 	keys := sectionKeys(section)
-	out := make(map[string]CardsValue, len(keys))
+	out := make(map[string]ConfigValue, len(keys))
 	for _, k := range keys {
 		switch {
 		case project[k.Name] != "":
-			out[k.Name] = CardsValue{project[k.Name], "project"}
+			out[k.Name] = ConfigValue{project[k.Name], "project"}
 		case user[k.Name] != "":
-			out[k.Name] = CardsValue{user[k.Name], "global"}
+			out[k.Name] = ConfigValue{user[k.Name], "global"}
 		default:
-			out[k.Name] = CardsValue{k.Default(), "default"}
+			out[k.Name] = ConfigValue{k.Default(), "default"}
 		}
 	}
 	return out, nil
 }
 
 // ResolveCards returns the effective value and source of every cards key.
-func ResolveCards(project Config) (map[string]CardsValue, error) {
+func ResolveCards(project Config) (map[string]ConfigValue, error) {
 	return resolveSection(sectionCards, project.Cards)
 }
 
 // ResolveTUI returns the effective value and source of every tui key.
-func ResolveTUI(project Config) (map[string]CardsValue, error) {
+func ResolveTUI(project Config) (map[string]ConfigValue, error) {
 	return resolveSection(sectionTUI, project.TUI)
 }
 

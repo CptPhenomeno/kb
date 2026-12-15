@@ -71,7 +71,7 @@ func (c *cli) configShow() error {
 	if err != nil {
 		return err
 	}
-	values := map[string]store.CardsValue{}
+	values := map[string]store.ConfigValue{}
 	for k, v := range cards {
 		values[k] = v
 	}
