@@ -17,22 +17,39 @@ type treeState struct {
 	folded    bool            // the first-build fold of done branches already ran
 }
 
-// foldDone puts every done item with children in the collapsed set, once per
-// session: the first time the Tree is built. Later refreshes and items that
-// become done are left alone.
+// foldDone applies the configured tui.tree_collapsed mode once per session:
+// the first time the Tree is built. Later refreshes and items that become done
+// are left alone.
 func (t *treeState) foldDone(m *Model) {
 	if t.folded || m.snap == nil {
 		return
 	}
 	t.folded = true
-	for _, it := range m.snap.Items() {
-		if it.Status != core.StatusDone || len(m.snap.Children(it.ID)) == 0 {
-			continue
+	t.applyCollapseMode(m, m.opts.TUI["tui.tree_collapsed"].Value)
+}
+
+// applyCollapseMode replaces the collapsed set according to a tui.tree_collapsed
+// value: "none" opens every branch, "all" closes every item with children, and
+// "done" (also any missing or unknown value) closes the branches of done items.
+// It does not touch the cursor.
+func (t *treeState) applyCollapseMode(m *Model, mode string) {
+	switch mode {
+	case "none":
+		t.openAll()
+	case "all":
+		t.openAll()
+		t.closeAll(m)
+	default:
+		t.openAll()
+		for _, it := range m.snap.Items() {
+			if it.Status != core.StatusDone || len(m.snap.Children(it.ID)) == 0 {
+				continue
+			}
+			if t.collapsed == nil {
+				t.collapsed = map[string]bool{}
+			}
+			t.collapsed[it.ID] = true
 		}
-		if t.collapsed == nil {
-			t.collapsed = map[string]bool{}
-		}
-		t.collapsed[it.ID] = true
 	}
 }
 
